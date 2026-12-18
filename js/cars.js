@@ -80,7 +80,9 @@ class VehicleController {
                 p_engine_size: formData.engine_size || '2.0L',
                 p_transmission: formData.transmission || 'Manual',
                 p_fuel_type: formData.fuel_type || 'Petrol',
-                p_previous_owners: Number(formData.previous_owners || 2),
+                p_previous_owners: (formData.previous_owners !== '' && formData.previous_owners !== null && formData.previous_owners !== undefined)
+                    ? Number(formData.previous_owners)
+                    : 2,
                 p_mot_expiry: formData.mot_expiry || '',
                 p_service_history: formData.service_history || 'FULL SERVICE HISTORY',
                 p_buyer_investor_code: formData.buyer_investor_code || 'AB',
@@ -199,8 +201,17 @@ class VehicleController {
         return labels[status] || status;
     }
 
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     renderPlateCard(plateText) {
-        const formatted = this.formatUkPlate(plateText);
+        const formatted = this.escapeHtml(this.formatUkPlate(plateText));
         return `
             <div class="uk-plate-card">
                 <div class="screw-left"></div>
@@ -240,26 +251,28 @@ class VehicleController {
             marginBadge = `<span style="font-size: 11px; color: var(--text-muted);">Advert: ${advertPrice}</span>`;
         }
 
-        const invCode = car.buyer_investor_code || 'AB';
-        const engine = car.engine_size || '2.0L';
-        const trans = car.transmission || 'Manual';
-        const fuel = car.fuel_type || 'Petrol';
-        const owners = car.previous_owners ? `${car.previous_owners} Own` : '';
-        const mot = car.mot_expiry ? `MOT: ${car.mot_expiry}` : '';
+        const safeId = this.escapeHtml(car.id);
+        const makeModel = `${this.escapeHtml(car.make)} ${this.escapeHtml(car.model)}`;
+        const invCode = this.escapeHtml(car.buyer_investor_code || 'AB');
+        const engine = this.escapeHtml(car.engine_size || '2.0L');
+        const trans = this.escapeHtml(car.transmission || 'Manual');
+        const fuel = this.escapeHtml(car.fuel_type || 'Petrol');
+        const mot = car.mot_expiry ? `MOT: ${this.escapeHtml(car.mot_expiry)}` : '';
+        const statusClass = this.escapeHtml(car.status);
 
         return `
-            <div class="car-card" onclick="window.ShowroomApp.openCarDetailModal('${car.id}')" data-car-id="${car.id}">
+            <div class="car-card" onclick="window.ShowroomApp.openCarDetailModal('${safeId}')" data-car-id="${safeId}">
                 <!-- UK LICENSE PLATE -->
                 ${this.renderPlateCard(car.registration_number)}
 
                 <!-- CAR INFO -->
                 <div class="car-card-top">
                     <div>
-                        <h3 class="car-card-title">${car.make} ${car.model}</h3>
+                        <h3 class="car-card-title">${makeModel}</h3>
                         <div class="car-card-sub">
                             <span style="font-weight: 700; color: var(--color-primary); background: var(--color-primary-light); padding: 1px 6px; border-radius: 4px; font-size: 11px;">INV: ${invCode}</span>
                             <span>•</span>
-                            <span>${car.year}</span>
+                            <span>${this.escapeHtml(car.year)}</span>
                             <span>•</span>
                             <span>${this.formatMileage(car.mileage)}</span>
                             <span>•</span>
@@ -268,8 +281,8 @@ class VehicleController {
                             <span>${fuel}</span>
                         </div>
                     </div>
-                    <span class="status-pill status-${car.status}">
-                        ${this.getStatusLabel(car.status)}
+                    <span class="status-pill status-${statusClass}">
+                        ${this.escapeHtml(this.getStatusLabel(car.status))}
                     </span>
                 </div>
 

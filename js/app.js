@@ -23,10 +23,12 @@ class ShowroomApp {
         if (addDateInput) addDateInput.value = todayStr;
         if (expDateInput) expDateInput.value = todayStr;
 
-        // Check authentication
-        await this.checkAuth();
+        // Check authentication before loading any showroom data
+        const isAuthenticated = await this.checkAuth();
+        if (!isAuthenticated) return;
 
-        // Display user role in navbar
+        // Sync role from profiles & display user role in navbar
+        await window.ShowroomSupabase.syncUserRole();
         this.updateUserRoleBadge();
 
         // Load data and render
@@ -44,14 +46,16 @@ class ShowroomApp {
         const user = await window.ShowroomSupabase.getUser();
         if (!user) {
             window.location.href = 'login.html';
+            return false;
         }
+        return true;
     }
 
     updateUserRoleBadge() {
         const roleEl = document.getElementById('nav-user-role');
         const badgeEl = document.getElementById('nav-user-badge');
+        const role = window.ShowroomSupabase.getUserRole();
         if (roleEl) {
-            const role = window.ShowroomSupabase.getUserRole();
             roleEl.textContent = role.toUpperCase();
             if (badgeEl) {
                 if (role === 'admin') {
@@ -65,6 +69,10 @@ class ShowroomApp {
                     badgeEl.style.color = 'var(--text-secondary)';
                 }
             }
+        }
+        const deleteCarBtn = document.getElementById('btn-delete-car');
+        if (deleteCarBtn) {
+            deleteCarBtn.style.display = window.ShowroomSupabase.canDelete() ? '' : 'none';
         }
     }
 
@@ -281,7 +289,7 @@ class ShowroomApp {
             if (document.getElementById('detail-engine')) document.getElementById('detail-engine').textContent = car.engine_size || '2.0L';
             if (document.getElementById('detail-trans')) document.getElementById('detail-trans').textContent = car.transmission || 'Manual';
             if (document.getElementById('detail-fuel')) document.getElementById('detail-fuel').textContent = car.fuel_type || 'Petrol';
-            if (document.getElementById('detail-owners')) document.getElementById('detail-owners').textContent = `${car.previous_owners || 2} Owners`;
+            if (document.getElementById('detail-owners')) document.getElementById('detail-owners').textContent = `${car.previous_owners ?? 2} Owners`;
             if (document.getElementById('detail-mot')) document.getElementById('detail-mot').textContent = car.mot_expiry || 'Current';
             if (document.getElementById('detail-history')) document.getElementById('detail-history').textContent = car.service_history || 'FULL SERVICE HISTORY';
 
@@ -435,10 +443,21 @@ class ShowroomApp {
         if (!this.currentCarId) return;
         try {
             await window.ShowroomCars.updateCar(this.currentCarId, { p_status: newStatus });
+            const saleBadge = document.getElementById('detail-sale-status-badge');
+            if (saleBadge) {
+                if (newStatus === 'sold') {
+                    saleBadge.className = 'status-pill status-sold';
+                    saleBadge.textContent = 'SOLD';
+                } else {
+                    saleBadge.className = 'status-pill status-in_preparation';
+                    saleBadge.textContent = 'IN STOCK';
+                }
+            }
             this.showToast(`Status updated to ${window.ShowroomCars.getStatusLabel(newStatus)}`, 'success');
             await this.refreshDashboard();
         } catch (err) {
             console.error('Failed to update status:', err);
+            this.showToast('Error updating status: ' + err.message, 'error');
         }
     }
 
@@ -449,8 +468,10 @@ class ShowroomApp {
             await window.ShowroomCars.updateCar(this.currentCarId, { p_target_sale_price: priceVal });
             await this.loadCarDetailData(this.currentCarId);
             await this.refreshDashboard();
+            this.showToast('Target price updated', 'success');
         } catch (err) {
             console.error('Failed to update target price:', err);
+            this.showToast('Error updating target price: ' + err.message, 'error');
         }
     }
 

@@ -515,41 +515,28 @@
                         <div>
                             <label style="font-size: 10px; color: var(--text-muted); display: block;">Profit /
                                 Loss</label>
-                        </div>
-                    </div>
-
-                    <!-- SELLER & IDENTITY ACCORDION -->
-                    <div
-                        style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 12px; background: var(--bg-elevated); border-radius: var(--radius-md); padding: 10px 12px; font-size: 12px;">
-                        <div><span style="color: var(--text-muted);">VIN:</span> <strong id="detail-vin">—</strong>
-                        </div>
-                        <div><span style="color: var(--text-muted);">Seller:</span> <strong
-                                id="detail-seller">—</strong></div>
-                        <div><span style="color: var(--text-muted);">Phone:</span> <strong
-                                id="detail-seller-phone">—</strong></div>
-                        <div><span style="color: var(--text-muted);">Location:</span> <strong
-                                id="detail-seller-location">—</strong></div>
-                    </div>
-
-
-
-                </div>
-
-                <div id="detail-sale-section"
-                    style="background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px;">
-
-                    <!-- EXPENSE LEDGER LIST -->
-                    <div>
-                        <div class="form-section-title">
-                            <i class="fa-solid fa-list-check"></i> Expense History
-                        </div>
-                        <div id="detail-expenses-list"
-                            style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
-                            <!-- Injected via JS -->
+                            <div id="detail-actual-profit-loss"
+                                style="font-family: var(--font-heading); font-size: 13px; font-weight: 700; min-height: 32px; display: flex; align-items: center;">
+                                —</div>
                         </div>
                     </div>
                 </div>
-                <div id="detail-sale-section"
+
+                <!-- SELLER & IDENTITY INFO -->
+                <div
+                    style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 12px; background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px 12px; font-size: 12px;">
+                    <div><span style="color: var(--text-muted);">VIN:</span> <strong id="detail-vin">—</strong>
+                    </div>
+                    <div><span style="color: var(--text-muted);">Seller:</span> <strong
+                            id="detail-seller">—</strong></div>
+                    <div><span style="color: var(--text-muted);">Phone:</span> <strong
+                            id="detail-seller-phone">—</strong></div>
+                    <div><span style="color: var(--text-muted);">Location:</span> <strong
+                            id="detail-seller-location">—</strong></div>
+                </div>
+
+                <!-- EXPENSE MANAGER & HISTORY -->
+                <div id="detail-expense-section"
                     style="background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px;">
                     <!-- RECORD NEW EXPENSE SECTION -->
                     <div>
@@ -607,7 +594,7 @@
                     </div>
 
                     <!-- EXPENSE LEDGER LIST -->
-                    <div>
+                    <div style="margin-top: 14px;">
                         <div class="form-section-title">
                             <i class="fa-solid fa-list-check"></i> Expense History
                         </div>
@@ -617,19 +604,20 @@
                         </div>
                     </div>
                 </div>
+            </div>
 
-                <div class="sheet-footer">
-                    <button type="button" class="btn btn-danger btn-sm"
-                        onclick="window.ShowroomApp.handleDeleteCurrentCar()">
-                        <i class="fa-solid fa-trash"></i> Delete Car
-                    </button>
-                    <button type="button" class="btn btn-secondary btn-full"
-                        onclick="window.ShowroomApp.closeModal('modal-car-detail')">
-                        Close
-                    </button>
-                </div>
+            <div class="sheet-footer">
+                <button type="button" id="btn-delete-car" class="btn btn-danger btn-sm"
+                    onclick="window.ShowroomApp.handleDeleteCurrentCar()">
+                    <i class="fa-solid fa-trash"></i> Delete Car
+                </button>
+                <button type="button" class="btn btn-secondary btn-full"
+                    onclick="window.ShowroomApp.closeModal('modal-car-detail')">
+                    Close
+                </button>
             </div>
         </div>
+    </div>
 
         <!-- =========================================================================
          MODAL 3: SUPABASE CREDENTIALS SETTINGS
@@ -668,7 +656,7 @@
                         <div
                             style="font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 10px;">
                             <strong>Migration File:</strong>
-                            <code>supabase/migrations/20260922000001_showroom_schema.sql</code><br>
+                            <code>supabase/migrations/FULL_SHOWROOM_SETUP.sql</code><br>
                             Run this in your Supabase SQL editor to create all tables and functions.
                         </div>
                     </div>

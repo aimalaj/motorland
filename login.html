@@ -91,7 +91,7 @@
         <form id="auth-form" onsubmit="handleAuthSubmit(event)" style="display: flex; flex-direction: column; gap: 14px;">
             <div class="form-group">
                 <label class="form-label" for="auth-username">Staff Username or Email</label>
-                <input class="form-input" type="text" id="auth-username" placeholder="e.g. admin or staff@motorlandmotors.co.uk" required autocomplete="username">
+                <input class="form-input" type="text" id="auth-username" placeholder="e.g. staff or staff@motorland.com" required autocomplete="username">
             </div>
 
             <div class="form-group">
@@ -103,10 +103,6 @@
                 <i class="fa-solid fa-right-to-bracket"></i> Authenticate & Enter
             </button>
         </form>
-
-        <button type="button" class="btn btn-secondary btn-full btn-sm" style="margin-top: 12px;" onclick="quickDemoLogin()">
-            <i class="fa-solid fa-bolt"></i> Quick Demo Access
-        </button>
 
         <div style="margin-top: 18px; text-align: center; font-size: 11px; color: var(--text-muted); line-height: 1.5;">
             <i class="fa-solid fa-shield-halved"></i> Role-Based Access Control (RBAC)<br>
@@ -163,15 +159,6 @@
                 errBox.style.display = 'block';
                 submitBtn.disabled = false;
                 submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Authenticate & Enter';
-            }
-        }
-
-        async function quickDemoLogin() {
-            try {
-                await window.ShowroomSupabase.signInWithEdgeFunction('admin', 'showroom123');
-                window.location.href = 'index.html';
-            } catch (e) {
-                window.location.href = 'index.html';
             }
         }
     </script>

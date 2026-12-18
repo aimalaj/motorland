@@ -57,17 +57,18 @@ serve(async (req: Request) => {
 
     // If identifier is not an email (no '@'), look up email from public.profiles table
     if (!identifier.includes("@")) {
-      const { data: profile, error: profileErr } = await adminClient
+      const normalizedUsername = identifier.toLowerCase();
+      const { data: profile } = await adminClient
         .from("profiles")
         .select("email, username, role")
-        .eq("username", identifier)
+        .eq("username", normalizedUsername)
         .maybeSingle();
 
       if (profile && profile.email) {
         resolvedEmail = profile.email;
       } else {
         // In case username isn't found in profiles, append default domain or attempt direct
-        resolvedEmail = `${identifier}@motorlandmotors.co.uk`;
+        resolvedEmail = `${normalizedUsername}@motorlandmotors.co.uk`;
       }
     }
 

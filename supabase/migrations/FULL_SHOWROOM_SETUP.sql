@@ -348,6 +348,11 @@ LEFT JOIN (
 ALTER TABLE public.cars ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.car_expenses ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Anon users access to cars" ON public.cars;
+DROP POLICY IF EXISTS "Anon users access to car_expenses" ON public.car_expenses;
+DROP POLICY IF EXISTS "Authenticated users full access to cars" ON public.cars;
+DROP POLICY IF EXISTS "Authenticated users full access to car_expenses" ON public.car_expenses;
+
 DROP POLICY IF EXISTS "RBAC: Authenticated staff can view cars" ON public.cars;
 CREATE POLICY "RBAC: Authenticated staff can view cars"
     ON public.cars FOR SELECT TO authenticated USING (public.is_authenticated_staff());
@@ -379,6 +384,12 @@ CREATE POLICY "RBAC: Authenticated staff can update expenses"
 DROP POLICY IF EXISTS "RBAC: Managers and Admins can delete expenses" ON public.car_expenses;
 CREATE POLICY "RBAC: Managers and Admins can delete expenses"
     ON public.car_expenses FOR DELETE TO authenticated USING (public.is_manager_or_admin());
+
+ALTER VIEW public.v_cars_financial_summary SET (security_invoker = true);
+REVOKE ALL ON public.cars, public.car_expenses, public.profiles, public.v_cars_financial_summary FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.cars, public.car_expenses TO authenticated;
+GRANT SELECT, UPDATE ON public.profiles TO authenticated;
+GRANT SELECT ON public.v_cars_financial_summary TO authenticated;
 
 -- 10. POSTGRESQL RPC FUNCTIONS
 DROP FUNCTION IF EXISTS public.rpc_add_car CASCADE;
@@ -482,6 +493,10 @@ CREATE OR REPLACE FUNCTION public.rpc_update_car(
 RETURNS SETOF public.cars
 LANGUAGE plpgsql SECURITY DEFINER AS $$
 BEGIN
+    IF NOT public.is_authenticated_staff() THEN
+        RAISE EXCEPTION 'Access denied. Authenticated showroom staff required.';
+    END IF;
+
     RETURN QUERY
     UPDATE public.cars
     SET
@@ -521,10 +536,8 @@ CREATE OR REPLACE FUNCTION public.rpc_delete_car(p_car_id UUID)
 RETURNS BOOLEAN
 LANGUAGE plpgsql SECURITY DEFINER AS $$
 BEGIN
-    IF NOT public.is_manager_or_admin() AND auth.role() = 'authenticated' THEN
-        IF public.get_current_user_role() NOT IN ('admin', 'manager') THEN
-            RAISE EXCEPTION 'Access denied. Manager or Admin role required to delete vehicles.';
-        END IF;
+    IF NOT public.is_manager_or_admin() THEN
+        RAISE EXCEPTION 'Access denied. Manager or Admin role required to delete vehicles.';
     END IF;
 
     DELETE FROM public.cars WHERE id = p_car_id;
@@ -567,10 +580,8 @@ CREATE OR REPLACE FUNCTION public.rpc_delete_car_expense(p_expense_id UUID)
 RETURNS BOOLEAN
 LANGUAGE plpgsql SECURITY DEFINER AS $$
 BEGIN
-    IF NOT public.is_manager_or_admin() AND auth.role() = 'authenticated' THEN
-        IF public.get_current_user_role() NOT IN ('admin', 'manager') THEN
-            RAISE EXCEPTION 'Access denied. Manager or Admin role required to delete expenses.';
-        END IF;
+    IF NOT public.is_manager_or_admin() THEN
+        RAISE EXCEPTION 'Access denied. Manager or Admin role required to delete expenses.';
     END IF;
 
     DELETE FROM public.car_expenses WHERE id = p_expense_id;
@@ -587,6 +598,10 @@ DECLARE
     v_expenses JSONB;
     v_category_breakdown JSONB;
 BEGIN
+    IF NOT public.is_authenticated_staff() THEN
+        RAISE EXCEPTION 'Access denied. Authenticated showroom staff required.';
+    END IF;
+
     SELECT to_jsonb(v) INTO v_car
     FROM public.v_cars_financial_summary v
     WHERE v.id = p_car_id;
@@ -630,6 +645,10 @@ DECLARE
     v_projected_gross_profit NUMERIC(14, 2);
     v_status_breakdown JSONB;
 BEGIN
+    IF NOT public.is_authenticated_staff() THEN
+        RAISE EXCEPTION 'Access denied. Authenticated showroom staff required.';
+    END IF;
+
     SELECT 
         COUNT(*),
         COALESCE(SUM(total_cost), 0.00),

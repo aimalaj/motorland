@@ -95,16 +95,18 @@ class ShowroomSupabaseClient {
                     }
                 } else {
                     const errData = await response.json().catch(() => ({}));
-                    // If function returned 401 or specific error message, throw it
+                    // If function returned 401 or specific error message, throw it immediately
                     if (response.status === 401 || errData.error) {
-                        throw new Error(errData.error || 'Invalid credentials');
+                        const authErr = new Error(errData.error || 'Invalid credentials');
+                        authErr.isAuthError = response.status === 401;
+                        throw authErr;
                     }
                 }
             } catch (edgeErr) {
-                console.warn('Edge function returned error, attempting direct client fallback:', edgeErr.message);
-                if (edgeErr.message.includes('Invalid credentials')) {
+                if (edgeErr.isAuthError || /invalid.*credentials/i.test(edgeErr.message)) {
                     throw edgeErr;
                 }
+                console.warn('Edge function unreachable, attempting direct client fallback:', edgeErr.message);
             }
 
             // Direct Auth fallback if Edge function is not yet deployed on remote project
@@ -172,6 +174,27 @@ class ShowroomSupabaseClient {
     async getUser() {
         const session = await this.getSession();
         return session ? session.user : null;
+    }
+
+    async syncUserRole() {
+        if (!this.isLive()) return this.getUserRole();
+        const user = await this.getUser();
+        if (!user) return 'staff';
+        try {
+            const { data: profile } = await this.client
+                .from('profiles')
+                .select('role')
+                .eq('id', user.id)
+                .maybeSingle();
+            if (profile?.role) {
+                this.currentUserRole = profile.role;
+                localStorage.setItem('showroom_user_role', profile.role);
+                return profile.role;
+            }
+        } catch (e) {
+            console.warn('Could not sync user role:', e);
+        }
+        return this.getUserRole();
     }
 
     getUserRole() {

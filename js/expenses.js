@@ -71,30 +71,37 @@ class ExpensesController {
             `;
         }
 
+        const canDelete = window.ShowroomSupabase && window.ShowroomSupabase.canDelete();
+        const escapeHtml = (v) => window.ShowroomCars ? window.ShowroomCars.escapeHtml(v) : String(v ?? '');
+
         return expenses.map(exp => {
             const cat = this.getCategoryInfo(exp.category);
             const amount = window.ShowroomCars.formatCurrency(exp.amount);
             const dateStr = exp.expense_date ? new Date(exp.expense_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+            const safeId = escapeHtml(exp.id);
+            const deleteBtn = canDelete
+                ? `<button class="icon-btn" style="width: 28px; height: 28px; font-size: 11px; color: var(--color-danger);" onclick="window.ShowroomApp.handleDeleteExpense('${safeId}', event)" title="Delete expense">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>`
+                : '';
             
             return `
-                <div class="expense-item" data-expense-id="${exp.id}">
+                <div class="expense-item" data-expense-id="${safeId}">
                     <div class="expense-item-left">
                         <div class="expense-cat-icon">
                             ${cat.icon}
                         </div>
                         <div>
-                            <div class="expense-desc">${exp.description}</div>
+                            <div class="expense-desc">${escapeHtml(exp.description)}</div>
                             <div class="expense-meta">
-                                <span>${cat.label}</span> • <span>${dateStr}</span>
-                                ${exp.vendor_garage ? ` • <span>${exp.vendor_garage}</span>` : ''}
+                                <span>${escapeHtml(cat.label)}</span> • <span>${dateStr}</span>
+                                ${exp.vendor_garage ? ` • <span>${escapeHtml(exp.vendor_garage)}</span>` : ''}
                             </div>
                         </div>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <span class="expense-amount">${amount}</span>
-                        <button class="icon-btn" style="width: 28px; height: 28px; font-size: 11px; color: var(--color-danger);" onclick="window.ShowroomApp.handleDeleteExpense('${exp.id}', event)" title="Delete expense">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
+                        ${deleteBtn}
                     </div>
                 </div>
             `;
