@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Staff Login | MotorLand Motors LTD</title>
-    <meta name="description" content="Secure Edge Function authentication for UK vehicle acquisitions and expense management.">
+    <title>Login | MotorLand Motors LTD</title>
+    <meta name="description" content="MotorLand Motors LTD showroom vehicle and expense management login.">
     <!-- Font Awesome 6 Free CDN -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="css/styles.css">
@@ -90,8 +90,8 @@
 
         <form id="auth-form" onsubmit="handleAuthSubmit(event)" style="display: flex; flex-direction: column; gap: 14px;">
             <div class="form-group">
-                <label class="form-label" for="auth-username">Staff Username or Email</label>
-                <input class="form-input" type="text" id="auth-username" placeholder="e.g. staff or staff@motorland.com" required autocomplete="username">
+                <label class="form-label" for="auth-username">Username or Email</label>
+                <input class="form-input" type="text" id="auth-username" placeholder="Enter your username or email" required autocomplete="username">
             </div>
 
             <div class="form-group">
@@ -100,14 +100,9 @@
             </div>
 
             <button type="submit" class="btn btn-primary btn-full" id="submit-btn" style="margin-top: 6px; height: 46px;">
-                <i class="fa-solid fa-right-to-bracket"></i> Authenticate & Enter
+                <i class="fa-solid fa-right-to-bracket"></i> Login
             </button>
         </form>
-
-        <div style="margin-top: 18px; text-align: center; font-size: 11px; color: var(--text-muted); line-height: 1.5;">
-            <i class="fa-solid fa-shield-halved"></i> Role-Based Access Control (RBAC)<br>
-            Protected by Supabase Edge Function & PostgreSQL RLS
-        </div>
     </div>
 
     <!-- SCRIPTS -->
@@ -147,10 +142,9 @@
 
             errBox.style.display = 'none';
             submitBtn.disabled = true;
-            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Validating credentials...';
+            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Logging in...';
 
             try {
-                // Calls Edge Function auth-login to validate and obtain JWT token
                 await window.ShowroomSupabase.signInWithEdgeFunction(username, password);
                 window.location.href = 'index.html';
             } catch (err) {
@@ -158,7 +152,7 @@
                 errBox.textContent = err.message || 'Invalid username or password.';
                 errBox.style.display = 'block';
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Authenticate & Enter';
+                submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Login';
             }
         }
     </script>

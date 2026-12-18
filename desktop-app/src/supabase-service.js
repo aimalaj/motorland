@@ -1,10 +1,9 @@
 /**
- * Showroom Desktop App - Supabase Sync Service
- * 
- * STRICT PRIVACY PRINCIPLE:
- * Only reads inventory so the dealer can select which car is being sold,
- * and ONLY updates the car status (to 'sold') and sold_date.
- * Customer billing, personal details, and invoices NEVER leave this PC.
+ * Showroom Desktop App - Cloud Stock Sync Service
+ *
+ * Strictly authenticated: requires staff login before reading stock or
+ * updating sold status. Customer billing, personal details, and invoices
+ * remain strictly on the local PC.
  */
 
 if (typeof WebSocket === 'undefined') {
@@ -13,111 +12,13 @@ if (typeof WebSocket === 'undefined') {
 
 const { createClient } = require('@supabase/supabase-js');
 
-// Standard fallback inventory for offline mode or network outages
-const FALLBACK_INVENTORY = [
-    {
-        id: '11111111-1111-4111-8111-111111111111',
-        registration_number: 'WN20 XKL',
-        make: 'BMW',
-        model: '3 Series 320d M Sport Pro',
-        year: 2020,
-        mileage: 42350,
-        vin: 'WBA5R12020FM48192',
-        color: 'Mineral Grey',
-        engine_size: '2.0L Diesel',
-        transmission: 'Automatic',
-        fuel_type: 'Diesel',
-        purchase_price: 18400.00,
-        total_cost: 19140.00,
-        target_sale_price: 22495.00,
-        status: 'in_stock',
-        buyer_investor_code: 'AB',
-        mot_expiry: 'Oct-27'
-    },
-    {
-        id: '22222222-2222-4222-8222-222222222222',
-        registration_number: 'EA19 PKZ',
-        make: 'Audi',
-        model: 'A4 Avant 2.0 TDI S line',
-        year: 2019,
-        mileage: 56200,
-        vin: 'WAUZZZF45KA092817',
-        color: 'Ibis White',
-        engine_size: '2.0L Diesel',
-        transmission: 'Automatic',
-        fuel_type: 'Diesel',
-        purchase_price: 12800.00,
-        total_cost: 13320.00,
-        target_sale_price: 15990.00,
-        status: 'ready_for_sale',
-        buyer_investor_code: 'AB',
-        mot_expiry: 'May-27'
-    },
-    {
-        id: '33333333-3333-4333-8333-333333333333',
-        registration_number: 'BT21 YTR',
-        make: 'Volkswagen',
-        model: 'Golf GTI 2.0 TSI Performance',
-        year: 2021,
-        mileage: 28100,
-        vin: 'WVWZZZCDZMW332211',
-        color: 'Tornado Red',
-        engine_size: '2.0L Petrol',
-        transmission: 'Automatic',
-        fuel_type: 'Petrol',
-        purchase_price: 21500.00,
-        total_cost: 21500.00,
-        target_sale_price: 24995.00,
-        status: 'in_stock',
-        buyer_investor_code: 'AB-AD',
-        mot_expiry: 'Sep-27'
-    },
-    {
-        id: '44444444-4444-4444-8444-444444444444',
-        registration_number: 'KV22 ZXM',
-        make: 'Mercedes-Benz',
-        model: 'A200 AMG Line Premium Plus',
-        year: 2022,
-        mileage: 19400,
-        vin: 'WDD1770872N194821',
-        color: 'Cosmos Black',
-        engine_size: '1.3L Turbo',
-        transmission: 'Automatic',
-        fuel_type: 'Petrol',
-        purchase_price: 23200.00,
-        total_cost: 23200.00,
-        target_sale_price: 26850.00,
-        status: 'ready_for_sale',
-        buyer_investor_code: 'AD',
-        mot_expiry: 'Mar-28'
-    },
-    {
-        id: '55555555-5555-4555-8555-555555555555',
-        registration_number: 'RO18 UJH',
-        make: 'Land Rover',
-        model: 'Range Rover Evoque 2.0 D180 R-Dynamic',
-        year: 2018,
-        mileage: 61000,
-        vin: 'SALVA2BN2JH819201',
-        color: 'Fuji White',
-        engine_size: '2.0L Diesel',
-        transmission: 'Automatic',
-        fuel_type: 'Diesel',
-        purchase_price: 15400.00,
-        total_cost: 16150.00,
-        target_sale_price: 18995.00,
-        status: 'in_preparation',
-        buyer_investor_code: 'AB',
-        mot_expiry: 'Dec-26'
-    }
-];
-
 class SupabaseService {
     constructor(supabaseUrl, supabaseAnonKey) {
-        this.supabaseUrl = supabaseUrl;
-        this.supabaseAnonKey = supabaseAnonKey;
+        this.supabaseUrl = (supabaseUrl || '').trim().replace(/\/+$/, '');
+        this.supabaseAnonKey = (supabaseAnonKey || '').trim();
         this.client = null;
-        this.localCache = [...FALLBACK_INVENTORY];
+        this.currentUser = null;
+        this.localCache = [];
         this.init();
     }
 
@@ -126,25 +27,137 @@ class SupabaseService {
             try {
                 this.client = createClient(this.supabaseUrl, this.supabaseAnonKey, {
                     auth: {
-                        persistSession: false
+                        persistSession: false,
+                        autoRefreshToken: true
                     }
                 });
             } catch (err) {
-                console.error('Failed to initialize Supabase client:', err);
+                console.error('Failed to initialize connection:', err);
                 this.client = null;
             }
         }
     }
 
     updateConfig(newUrl, newKey) {
-        this.supabaseUrl = newUrl;
-        this.supabaseAnonKey = newKey;
+        this.supabaseUrl = (newUrl || '').trim().replace(/\/+$/, '');
+        this.supabaseAnonKey = (newKey || '').trim();
+        this.currentUser = null;
+        this.localCache = [];
         this.init();
+    }
+
+    async signIn(usernameOrEmail, password) {
+        const identifier = (usernameOrEmail || '').trim();
+        if (!identifier || !password) {
+            throw new Error('Please enter both username or email and password.');
+        }
+        if (!this.client || !this.supabaseUrl || !this.supabaseAnonKey) {
+            throw new Error('Connection settings are not configured.');
+        }
+
+        const authEndpoint = `${this.supabaseUrl}/functions/v1/auth-login`;
+        try {
+            const response = await fetch(authEndpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': this.supabaseAnonKey,
+                    'Authorization': `Bearer ${this.supabaseAnonKey}`
+                },
+                body: JSON.stringify({
+                    username: identifier,
+                    email: identifier.includes('@') ? identifier : undefined,
+                    password
+                })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                if (data.access_token && data.refresh_token) {
+                    const { error: sessionErr } = await this.client.auth.setSession({
+                        access_token: data.access_token,
+                        refresh_token: data.refresh_token
+                    });
+                    if (sessionErr) throw sessionErr;
+
+                    this.currentUser = {
+                        id: data.user?.id,
+                        email: data.user?.email,
+                        username: data.user?.username || identifier,
+                        role: data.user?.role || 'staff',
+                        full_name: data.user?.full_name || ''
+                    };
+                    return { success: true, user: this.currentUser };
+                }
+            } else {
+                const errData = await response.json().catch(() => ({}));
+                if (response.status === 401 || errData.error) {
+                    const authErr = new Error(errData.error || 'Invalid username or password.');
+                    authErr.isAuthError = response.status === 401;
+                    throw authErr;
+                }
+            }
+        } catch (err) {
+            if (err.isAuthError || /invalid.*credentials/i.test(err.message)) {
+                throw new Error('Invalid username or password.');
+            }
+        }
+
+        // Direct fallback if email login was provided and auth service endpoint was unreachable
+        const resolvedEmail = identifier.includes('@')
+            ? identifier
+            : `${identifier.toLowerCase()}@motorland.com`;
+
+        const { data: authData, error: authError } = await this.client.auth.signInWithPassword({
+            email: resolvedEmail,
+            password
+        });
+        if (authError || !authData?.user) {
+            throw new Error('Invalid username or password.');
+        }
+
+        let role = 'staff';
+        let username = identifier;
+        try {
+            const { data: profile } = await this.client
+                .from('profiles')
+                .select('username, role, full_name')
+                .eq('id', authData.user.id)
+                .maybeSingle();
+            if (profile) {
+                role = profile.role || 'staff';
+                username = profile.username || username;
+            }
+        } catch (e) {}
+
+        this.currentUser = {
+            id: authData.user.id,
+            email: authData.user.email,
+            username,
+            role
+        };
+        return { success: true, user: this.currentUser };
+    }
+
+    async signOut() {
+        if (this.client) {
+            await this.client.auth.signOut().catch(() => {});
+        }
+        this.currentUser = null;
+        this.localCache = [];
+        return { success: true };
+    }
+
+    getCurrentUser() {
+        return this.currentUser;
     }
 
     async testConnection() {
         if (!this.client) {
-            return { success: false, message: 'Supabase client is not configured' };
+            return { success: false, message: 'Connection settings are not configured.' };
+        }
+        if (!this.currentUser) {
+            return { success: false, message: 'Please log in first to test the connection.' };
         }
         try {
             const { count, error } = await this.client
@@ -154,107 +167,87 @@ class SupabaseService {
             if (error) {
                 return { success: false, message: error.message };
             }
-            return { success: true, count, message: 'Connected successfully to live database' };
+            return { success: true, count, message: 'Connected successfully to showroom stock service.' };
         } catch (err) {
             return { success: false, message: err.message };
         }
     }
 
     /**
-     * Fetch active cars from Supabase for deal closure
+     * Fetch active cars for deal closure (requires authenticated user)
      */
     async getInventory() {
-        if (!this.client) {
-            return this.localCache;
+        if (!this.client || !this.currentUser) {
+            throw new Error('Please log in to view live showroom stock.');
         }
 
-        try {
-            // First attempt to query the financial summary view if present
-            let { data, error } = await this.client
-                .from('v_cars_financial_summary')
+        let { data, error } = await this.client
+            .from('v_cars_financial_summary')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+        if (error || !data) {
+            const fallbackRes = await this.client
+                .from('cars')
                 .select('*')
                 .order('created_at', { ascending: false });
 
-            if (error || !data) {
-                // Fallback directly to cars table
-                const fallbackRes = await this.client
-                    .from('cars')
-                    .select('*')
-                    .order('created_at', { ascending: false });
-
-                if (fallbackRes.error) {
-                    throw fallbackRes.error;
-                }
-                data = fallbackRes.data || [];
+            if (fallbackRes.error) {
+                throw fallbackRes.error;
             }
-
-            if (data && data.length > 0) {
-                this.localCache = data;
-                return data;
-            }
-            return this.localCache;
-        } catch (err) {
-            console.warn('Network or Supabase error fetching stock, utilizing local cache:', err.message || err);
-            return this.localCache;
+            data = fallbackRes.data || [];
         }
+
+        this.localCache = data || [];
+        return this.localCache;
     }
 
     /**
-     * Mark car as sold on Supabase
-     * Only updates status = 'sold' and sold_date. No billing data is sent.
+     * Mark car as sold online (only updates status and sold_date; no billing data sent)
      */
     async markCarAsSold(carId, status = 'sold') {
-        const now = new Date().toISOString();
+        if (!this.client || !this.currentUser) {
+            throw new Error('Please log in to update online stock status.');
+        }
 
-        // Update local cache first
+        const now = new Date().toISOString();
         const cachedIdx = this.localCache.findIndex(c => c.id === carId);
         if (cachedIdx >= 0) {
             this.localCache[cachedIdx].status = status;
             this.localCache[cachedIdx].sold_date = now;
         }
 
-        if (!this.client) {
-            return { success: true, offline: true, message: 'Car marked sold in local cache' };
-        }
+        const { data, error } = await this.client.rpc('rpc_update_car', {
+            p_id: carId,
+            p_status: status,
+            p_sold_date: now
+        });
 
-        try {
-            // First try calling the RPC update if available
-            const { data, error } = await this.client.rpc('rpc_update_car', {
-                p_id: carId,
-                p_status: status,
-                p_sold_date: now
-            });
+        if (error) {
+            const directRes = await this.client
+                .from('cars')
+                .update({
+                    status,
+                    sold_date: now,
+                    updated_at: now
+                })
+                .eq('id', carId)
+                .select();
 
-            if (error) {
-                console.warn('RPC rpc_update_car failed, falling back to direct table update:', error.message);
-                const directRes = await this.client
-                    .from('cars')
-                    .update({
-                        status: status,
-                        sold_date: now,
-                        updated_at: now
-                    })
-                    .eq('id', carId)
-                    .select();
-
-                if (directRes.error) {
-                    throw directRes.error;
-                }
-                return { success: true, car: directRes.data[0] };
+            if (directRes.error) {
+                throw directRes.error;
             }
-
-            return { success: true, car: Array.isArray(data) ? data[0] : data };
-        } catch (err) {
-            console.warn('Could not sync status to live Supabase (running in offline/local mode):', err.message || err);
-            return { success: true, offline: true, message: 'Updated locally. Sync will complete when online.' };
+            return { success: true, car: directRes.data?.[0] };
         }
+
+        return { success: true, car: Array.isArray(data) ? data[0] : data };
     }
 
     /**
-     * Fetch all refurbishment expenses across stock
+     * Fetch refurbishment expenses across stock (requires authenticated user)
      */
     async getExpenses() {
-        if (!this.client) {
+        if (!this.client || !this.currentUser) {
             return [];
         }
         try {
@@ -264,12 +257,12 @@ class SupabaseService {
                 .order('expense_date', { ascending: false });
 
             if (error) {
-                console.warn('Error querying car_expenses:', error.message);
+                console.warn('Error loading expenses:', error.message);
                 return [];
             }
             return data || [];
         } catch (err) {
-            console.warn('Network error querying expenses:', err.message);
+            console.warn('Network error loading expenses:', err.message);
             return [];
         }
     }

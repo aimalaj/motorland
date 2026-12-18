@@ -20,6 +20,36 @@
 </head>
 
 <body>
+    <!-- LOGIN GATE OVERLAY (LOGIN ONLY - NO DEMO/FREE ACCESS) -->
+    <div id="desktop-login-screen" style="position: fixed; inset: 0; z-index: 9999; background: var(--bg-app, #0f172a); display: flex; align-items: center; justify-content: center; padding: 24px;">
+        <div style="width: 100%; max-width: 400px; background: var(--bg-surface, #1e293b); border: 1px solid var(--border-color, #334155); border-radius: 16px; padding: 32px 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);">
+            <div style="text-align: center; margin-bottom: 22px;">
+                <div style="width: 52px; height: 52px; border-radius: 14px; background: rgba(37, 99, 235, 0.15); color: #3b82f6; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 12px;">
+                    <i class="fa-solid fa-car-side"></i>
+                </div>
+                <h2 style="font-size: 20px; font-weight: 700; margin: 0; color: var(--text-primary, #f8fafc);">MotorLand Motors LTD</h2>
+                <p style="font-size: 13px; color: var(--text-secondary, #94a3b8); margin: 4px 0 0;">Billing & Invoicing Studio</p>
+            </div>
+
+            <div id="desktop-login-error" style="display: none; padding: 10px 12px; border-radius: 8px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12.5px; margin-bottom: 14px;"></div>
+
+            <form id="desktop-login-form" onsubmit="App.handleDesktopLogin(event)" style="display: flex; flex-direction: column; gap: 14px;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="desktop-login-username">Username or Email</label>
+                    <input type="text" id="desktop-login-username" class="form-input" placeholder="Enter your username or email" required autocomplete="username">
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="desktop-login-password">Password</label>
+                    <input type="password" id="desktop-login-password" class="form-input" placeholder="••••••••••••" required autocomplete="current-password">
+                </div>
+                <button type="submit" id="desktop-login-btn" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 14px; margin-top: 4px; justify-content: center;">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>Login</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
     <div class="app-container">
         <!-- SIDEBAR -->
         <aside class="sidebar">
@@ -62,15 +92,20 @@
 
             <div class="sidebar-footer">
                 <div class="storage-status">
-                    <span class="storage-label">Local PC Database</span>
+                    <span class="storage-label" id="desktop-active-user">Private PC Storage</span>
                     <span class="storage-value">
                         <span class="status-dot"></span>
-                        Active & Encrypted
+                        Saved on This PC
                     </span>
                 </div>
-                <button class="btn-icon" onclick="App.toggleTheme()" title="Toggle Theme">
-                    <i class="fa-solid fa-moon" id="theme-icon"></i>
-                </button>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <button class="btn-icon" onclick="App.toggleTheme()" title="Toggle Theme">
+                        <i class="fa-solid fa-moon" id="theme-icon"></i>
+                    </button>
+                    <button class="btn-icon" onclick="App.handleDesktopLogout()" title="Sign Out">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                    </button>
+                </div>
             </div>
         </aside>
 
@@ -83,9 +118,9 @@
                 </div>
                 <div class="topbar-right">
                     <button class="btn btn-secondary btn-sm" onclick="App.refreshStock()"
-                        title="Sync stock from Supabase">
+                        title="Refresh live stock list">
                         <i class="fa-solid fa-rotate" id="refresh-icon"></i>
-                        <span>Sync Stock</span>
+                        <span>Refresh Stock</span>
                     </button>
                     <!-- Stock Export Dropdown Menu in Topbar -->
                     <div style="position: relative; display: inline-block;">
@@ -239,7 +274,7 @@
                                     </div>
                                 </div>
                                 <div class="form-group">
-                                    <label for="deal-car-select">Choose Vehicle from Supabase Inventory</label>
+                                    <label for="deal-car-select">Choose Vehicle from Stock</label>
                                     <select id="deal-car-select" class="form-select"
                                         onchange="App.onCarSelected(this.value)">
                                         <option value="">-- Choose vehicle from stock --</option>
@@ -505,22 +540,22 @@
                                     <i class="fa-solid fa-check-circle"></i> Fully Settled & Reconciled
                                 </div>
 
-                                <!-- SUPABASE STATUS SYNC OPTION -->
+                                <!-- ONLINE STATUS SYNC OPTION -->
                                 <div
                                     style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-color);">
                                     <div class="form-group" style="margin-bottom: 8px;">
-                                        <label for="supabase-sync-status">Change Supabase Status to:</label>
+                                        <label for="supabase-sync-status">Vehicle Status After Sale:</label>
                                         <select id="supabase-sync-status" class="form-select">
-                                            <option value="sold" selected>sold (Recommended - moves to Sold list)
+                                            <option value="sold" selected>Sold (Recommended - moves to Sold list)
                                             </option>
-                                            <option value="completed">completed</option>
+                                            <option value="completed">Completed</option>
                                         </select>
                                     </div>
                                     <div
                                         style="font-size: 11px; color: var(--text-muted); line-height: 1.35; margin-bottom: 14px;">
                                         <i class="fa-solid fa-shield-halved" style="color: var(--color-success);"></i>
-                                        <strong>Confidentiality Guarantee:</strong> Only the status is synced to
-                                        Supabase. All invoice, customer and billing numbers stay on this PC.
+                                        <strong>Confidentiality Guarantee:</strong> Only the sold status is updated
+                                        online. All customer, invoice, and billing details stay strictly on this PC.
                                     </div>
 
                                     <button type="submit" class="btn btn-success"
@@ -533,7 +568,7 @@
                                         style="width: 100%; padding: 8px; font-size: 12px;"
                                         onclick="App.handleSaveOfflineDeal()">
                                         <i class="fa-solid fa-floppy-disk"></i>
-                                        <span>Save Locally Only (Offline / No Cloud Sync)</span>
+                                        <span>Save on This PC Only (Do Not Update Online Stock)</span>
                                     </button>
                                 </div>
                             </div>
@@ -686,18 +721,18 @@
                         <div class="billing-card-header">
                             <div class="billing-card-title">
                                 <i class="fa-solid fa-cloud" style="color: var(--color-purple);"></i>
-                                <span>Supabase Inventory Sync Settings</span>
+                                <span>Showroom Cloud Connection</span>
                             </div>
                             <button class="btn btn-secondary btn-sm" onclick="App.testSupabaseConnection()">
                                 <i class="fa-solid fa-plug"></i> Test Connection
                             </button>
                         </div>
                         <div class="form-group">
-                            <label for="set-supabase-url">Supabase Project URL</label>
+                            <label for="set-supabase-url">Server Address</label>
                             <input type="text" id="set-supabase-url" class="form-input">
                         </div>
                         <div class="form-group">
-                            <label for="set-supabase-key">Supabase Anon Key</label>
+                            <label for="set-supabase-key">Access Key</label>
                             <input type="text" id="set-supabase-key" class="form-input">
                         </div>
                     </div>
@@ -706,11 +741,11 @@
                         <div class="billing-card-header">
                             <div class="billing-card-title">
                                 <i class="fa-solid fa-hard-drive" style="color: var(--color-success);"></i>
-                                <span>Local PC Data Storage Paths</span>
+                                <span>Saved Records & PDF Folders</span>
                             </div>
                         </div>
                         <div class="form-group">
-                            <label>Local Database Folder (%APPDATA%)</label>
+                            <label>Saved Records Folder</label>
                             <div style="display: flex; gap: 8px;">
                                 <input type="text" id="set-data-path" class="form-input" readonly
                                     style="flex: 1; font-family: var(--font-mono); font-size: 12px;">
@@ -729,7 +764,7 @@
                         </div>
                         <div style="margin-top: 14px;">
                             <button class="btn btn-secondary btn-sm" onclick="App.exportFullBackup()">
-                                <i class="fa-solid fa-download"></i> Backup Full Database (.json)
+                                <i class="fa-solid fa-download"></i> Download Full Backup File
                             </button>
                         </div>
                     </div>
@@ -792,11 +827,11 @@
                         <i class="fa-solid fa-check"></i> Saved locally on your PC
                     </div>
                     <div style="color: var(--color-primary); font-weight: 600;">
-                        <i class="fa-solid fa-check"></i> Car status marked as <strong
-                            id="success-status-text">sold</strong> in Supabase
+                        <i class="fa-solid fa-check"></i> Vehicle status marked as <strong
+                            id="success-status-text">sold</strong> online
                     </div>
                     <div style="color: var(--text-muted); font-size: 11.5px; margin-top: 6px;">
-                        No customer personal or billing details were uploaded to the live cloud.
+                        Customer and billing details remain private on this PC.
                     </div>
                 </div>
 

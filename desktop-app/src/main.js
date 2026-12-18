@@ -117,7 +117,20 @@ function registerIpcHandlers() {
         return localDb.exportFullDatabase();
     });
 
-    // --- SUPABASE SYNC HANDLERS ---
+    // --- AUTHENTICATION HANDLERS ---
+    ipcMain.handle('auth:login', async (_, { username, password }) => {
+        return await supabaseService.signIn(username, password);
+    });
+
+    ipcMain.handle('auth:logout', async () => {
+        return await supabaseService.signOut();
+    });
+
+    ipcMain.handle('auth:get-user', async () => {
+        return supabaseService.getCurrentUser();
+    });
+
+    // --- CLOUD STOCK SYNC HANDLERS ---
     ipcMain.handle('supabase:test-connection', async () => {
         return await supabaseService.testConnection();
     });

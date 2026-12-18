@@ -49,7 +49,7 @@
             </button>
 
             <!-- Settings -->
-            <button class="icon-btn" onclick="window.ShowroomApp.openSettingsModal()" title="Supabase Settings">
+            <button class="icon-btn" onclick="window.ShowroomApp.openSettingsModal()" title="Settings">
                 <i class="fa-solid fa-gear"></i>
             </button>
 
@@ -171,7 +171,7 @@
 
                     <!-- SECTION 1: VEHICLE IDENTITY (MATCHING CLIENT EXCEL SHEET) -->
                     <div class="form-section-title">
-                        <i class="fa-solid fa-id-card"></i> 1. Vehicle Identity & Excel Specifications
+                        <i class="fa-solid fa-id-card"></i> 1. Vehicle Identity & Specifications
                     </div>
 
                     <div class="form-row">
@@ -457,7 +457,7 @@
                         style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                         <span
                             style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
-                            <i class="fa-solid fa-hand-holding-dollar"></i> Sale & Payment Breakdown (Excel)
+                            <i class="fa-solid fa-hand-holding-dollar"></i> Sale & Payment Breakdown
                         </span>
                         <span id="detail-sale-status-badge" class="status-pill status-in_preparation">In Stock</span>
                     </div>
@@ -620,15 +620,15 @@
     </div>
 
         <!-- =========================================================================
-         MODAL 3: SUPABASE CREDENTIALS SETTINGS
+         MODAL 3: CONNECTION SETTINGS
          ========================================================================= -->
         <div class="modal-backdrop" id="modal-supabase-settings">
             <div class="modal-sheet">
                 <div class="sheet-drag-handle"></div>
                 <div class="sheet-header">
                     <div class="sheet-title-group">
-                        <h2>Remote Supabase Database</h2>
-                        <p>Connected to remote Supabase project</p>
+                        <h2>Connection Settings</h2>
+                        <p>Showroom cloud sync configuration</p>
                     </div>
                     <button class="icon-btn" onclick="window.ShowroomApp.closeModal('modal-supabase-settings')">
                         <i class="fa-solid fa-xmark"></i>
@@ -640,30 +640,23 @@
                         <div
                             style="background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px; font-size: 12.5px; line-height: 1.5;">
                             <i class="fa-solid fa-cloud" style="color: var(--color-primary); margin-right: 4px;"></i>
-                            <strong>Remote Backend:</strong> Configured for your remote Supabase instance.
+                            <strong>Cloud Sync Active:</strong> Your showroom stock and expenses sync automatically.
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label" for="settings-url">Project URL</label>
+                            <label class="form-label" for="settings-url">Server Address</label>
                             <input class="form-input" type="url" id="settings-url" required>
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label" for="settings-anon">Publishable / Anon Key</label>
+                            <label class="form-label" for="settings-anon">Access Key</label>
                             <textarea class="form-textarea" id="settings-anon" rows="3" required></textarea>
-                        </div>
-
-                        <div
-                            style="font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 10px;">
-                            <strong>Migration File:</strong>
-                            <code>supabase/migrations/FULL_SHOWROOM_SETUP.sql</code><br>
-                            Run this in your Supabase SQL editor to create all tables and functions.
                         </div>
                     </div>
 
                     <div class="sheet-footer">
                         <button type="submit" class="btn btn-primary btn-full">
-                            <i class="fa-solid fa-check"></i> Save & Connect
+                            <i class="fa-solid fa-check"></i> Save Settings
                         </button>
                     </div>
                 </form>

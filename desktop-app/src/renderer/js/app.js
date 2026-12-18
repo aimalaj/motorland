@@ -3,12 +3,41 @@
  * Handles UI interactions, Supabase stock fetching, local billing & invoicing.
  */
 
-// Safe fallback for testing in browser if desktopApi is not present
+// Enforce desktop environment or authenticated web preview (no unauthenticated free/demo access)
 if (!window.desktopApi) {
-    console.warn('desktopApi not detected - initializing localStorage fallback for browser testing');
+    let previewUser = null;
+    const previewConfig = {
+        url: 'https://kzjzcphuzpgrbssgwcgj.supabase.co',
+        key: 'sb_publishable_rpj64kGViN_96zQVweVWJg_cNpIGaAO'
+    };
     window.desktopApi = {
         isElectron: false,
         platform: 'web',
+        auth: {
+            login: async (username, password) => {
+                const res = await fetch(`${previewConfig.url}/functions/v1/auth-login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': previewConfig.key,
+                        'Authorization': `Bearer ${previewConfig.key}`
+                    },
+                    body: JSON.stringify({
+                        username: (username || '').trim(),
+                        email: (username || '').includes('@') ? username.trim() : undefined,
+                        password
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.access_token) {
+                    throw new Error(data.error || 'Invalid username or password.');
+                }
+                previewUser = data.user || { username };
+                return { success: true, user: previewUser };
+            },
+            logout: async () => { previewUser = null; return { success: true }; },
+            getUser: async () => previewUser
+        },
         db: {
             getDeals: async () => JSON.parse(localStorage.getItem('showroom_local_deals') || '[]'),
             getDeal: async (id) => {
@@ -60,8 +89,8 @@ if (!window.desktopApi) {
                     vatNumber: '',
                     companyRegNumber: '',
                     invoicePrefix: 'INV',
-                    supabaseUrl: 'https://kzjzcphuzpgrbssgwcgj.supabase.co',
-                    supabaseAnonKey: 'sb_publishable_rpj64kGViN_96zQVweVWJg_cNpIGaAO'
+                    supabaseUrl: previewConfig.url,
+                    supabaseAnonKey: previewConfig.key
                 }));
             },
             saveSettings: async (s) => {
@@ -69,15 +98,15 @@ if (!window.desktopApi) {
                 return s;
             },
             getStoragePaths: async () => ({
-                dataDir: 'Local Browser Storage (Indexed/Local)',
-                invoicesDir: 'Downloads / Local Storage'
+                dataDir: 'Local PC Storage',
+                invoicesDir: 'Downloads / Invoices'
             }),
             exportBackup: async () => ({
                 deals: JSON.parse(localStorage.getItem('showroom_local_deals') || '[]')
             })
         },
         supabase: {
-            testConnection: async () => ({ success: true, message: 'Browser Fallback' }),
+            testConnection: async () => ({ success: false, message: 'Available in desktop application.' }),
             getInventory: async () => [],
             getExpenses: async () => [],
             markSold: async (id, status) => ({ success: true, status })
@@ -85,15 +114,15 @@ if (!window.desktopApi) {
         exporter: {
             exportStock: async ({ format }) => {
                 alert(`Exporting stock to ${format.toUpperCase()} is supported natively in the Desktop App.`);
-                return { success: false, message: 'Running in browser' };
+                return { success: false, message: 'Desktop application required' };
             },
             openFile: async () => {},
             showInFolder: async () => {}
         },
         system: {
-            openStorageFolder: async () => alert('Folder access is available when running as desktop application on Windows.'),
-            openInvoicesFolder: async () => alert('Folder access is available when running as desktop application on Windows.'),
-            openPath: async () => alert('File open is available in desktop app.')
+            openStorageFolder: async () => alert('Folder access is available in the desktop application.'),
+            openInvoicesFolder: async () => alert('Folder access is available in the desktop application.'),
+            openPath: async () => alert('File access is available in the desktop application.')
         },
         invoice: {
             exportPdf: async () => ({ success: true }),
@@ -121,11 +150,11 @@ if (!window.desktopApi) {
                 return { success: true };
             },
             openDownloads: async () => {
-                alert('Downloads folder opening is available when running the desktop app on Windows/Mac.');
+                alert('Downloads folder access is available in the desktop application.');
                 return true;
             },
             getCarDocuments: async () => ({ success: true, documents: [] }),
-            readFileData: async () => ({ success: false, message: 'Browser mode' }),
+            readFileData: async () => ({ success: false, message: 'Desktop application required' }),
             recordDocument: async () => ({ success: true })
         }
     };
@@ -160,9 +189,79 @@ class ShowroomDesktopApp {
         }
 
         await this.loadSettings();
+
+        const user = window.desktopApi?.auth ? await window.desktopApi.auth.getUser() : null;
+        if (!user) {
+            this.showLoginScreen();
+            return;
+        }
+
+        this.hideLoginScreen(user);
+        await this.loadAuthenticatedWorkspace();
+    }
+
+    async loadAuthenticatedWorkspace() {
         await this.refreshStock();
         await this.loadInvoicesLedger();
         await this.prepareNextInvoiceNumber();
+    }
+
+    showLoginScreen() {
+        const screen = document.getElementById('desktop-login-screen');
+        if (screen) screen.style.display = 'flex';
+        const form = document.getElementById('desktop-login-form');
+        if (form) form.reset();
+        const errBox = document.getElementById('desktop-login-error');
+        if (errBox) errBox.style.display = 'none';
+    }
+
+    hideLoginScreen(user) {
+        const screen = document.getElementById('desktop-login-screen');
+        if (screen) screen.style.display = 'none';
+        const userLabel = document.getElementById('desktop-active-user');
+        if (userLabel && user) {
+            userLabel.innerText = `Signed in: ${(user.username || user.email || 'Staff').toUpperCase()}`;
+        }
+    }
+
+    async handleDesktopLogin(event) {
+        event.preventDefault();
+        const username = document.getElementById('desktop-login-username')?.value || '';
+        const password = document.getElementById('desktop-login-password')?.value || '';
+        const btn = document.getElementById('desktop-login-btn');
+        const errBox = document.getElementById('desktop-login-error');
+
+        if (errBox) errBox.style.display = 'none';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Logging in...</span>';
+        }
+
+        try {
+            const res = await window.desktopApi.auth.login(username, password);
+            this.hideLoginScreen(res.user);
+            await this.loadAuthenticatedWorkspace();
+        } catch (err) {
+            if (errBox) {
+                errBox.innerText = err.message || 'Invalid username or password.';
+                errBox.style.display = 'block';
+            }
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Login</span>';
+            }
+        }
+    }
+
+    async handleDesktopLogout() {
+        if (window.desktopApi?.auth) {
+            await window.desktopApi.auth.logout();
+        }
+        this.stock = [];
+        this.selectedCar = null;
+        this.renderStockGrid();
+        this.showLoginScreen();
     }
 
     // --- NAVIGATION ---
@@ -205,10 +304,10 @@ class ShowroomDesktopApp {
             this.renderStockGrid();
             this.populateCarSelectDropdown();
             this.updateStockStats();
-            this.showToast('Stock synchronized from Supabase', 'success');
+            this.showToast('Stock list updated', 'success');
         } catch (err) {
-            console.error('Failed to load Supabase stock:', err);
-            this.showToast('Could not load stock from Supabase: ' + err.message, 'error');
+            console.error('Failed to load stock:', err);
+            this.showToast('Could not load stock: ' + err.message, 'error');
         } finally {
             if (refreshIcon) refreshIcon.classList.remove('fa-spin');
         }
@@ -696,14 +795,14 @@ class ShowroomDesktopApp {
                 filename: pdfFilename
             });
 
-            // 3. SYNC STATUS TO SUPABASE ONLY
+            // 3. UPDATE ONLINE STOCK STATUS ONLY
             if (dealData.carId) {
                 try {
                     await window.desktopApi.supabase.markSold(dealData.carId, syncStatusChoice);
-                    this.showToast(`Car status updated to '${syncStatusChoice}' on Supabase`, 'info');
+                    this.showToast(`Vehicle status updated to '${syncStatusChoice}'`, 'info');
                 } catch (supabaseErr) {
-                    console.error('Supabase status sync error:', supabaseErr);
-                    this.showToast('Saved locally, but Supabase status update failed: ' + supabaseErr.message, 'error');
+                    console.error('Online status update error:', supabaseErr);
+                    this.showToast('Saved on this PC, but online status update failed: ' + supabaseErr.message, 'error');
                 }
             }
 
@@ -743,11 +842,11 @@ class ShowroomDesktopApp {
                 filename: pdfFilename
             });
 
-            this.showToast('Deal & Invoice saved strictly to local PC (No cloud sync)', 'success');
+            this.showToast('Deal and invoice saved on this PC', 'success');
             await this.loadInvoicesLedger();
             this.viewInvoice(savedDeal.invoiceNumber);
         } catch (err) {
-            this.showToast('Failed to save offline deal: ' + err.message, 'error');
+            this.showToast('Failed to save deal: ' + err.message, 'error');
         }
     }
 
@@ -988,12 +1087,12 @@ class ShowroomDesktopApp {
         try {
             const res = await window.desktopApi.supabase.testConnection();
             if (res.success) {
-                this.showToast('Connected to Supabase live database successfully!', 'success');
+                this.showToast('Connected to showroom stock service!', 'success');
             } else {
-                this.showToast('Supabase connection failed: ' + res.message, 'error');
+                this.showToast('Connection failed: ' + res.message, 'error');
             }
         } catch (e) {
-            this.showToast('Supabase test error: ' + e.message, 'error');
+            this.showToast('Connection test error: ' + e.message, 'error');
         }
     }
 
@@ -1015,7 +1114,7 @@ class ShowroomDesktopApp {
             document.body.appendChild(downloadAnchor);
             downloadAnchor.click();
             downloadAnchor.remove();
-            this.showToast('Database backup downloaded successfully', 'success');
+            this.showToast('Full backup downloaded successfully', 'success');
         } catch (e) {
             this.showToast('Failed to export backup: ' + e.message, 'error');
         }

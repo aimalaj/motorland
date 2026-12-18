@@ -513,7 +513,7 @@ class ShowroomApp {
         window.ShowroomSupabase.init();
 
         this.closeModal('modal-supabase-settings');
-        this.showToast('Supabase credentials saved & connected!', 'success');
+        this.showToast('Connection settings saved!', 'success');
         await this.refreshDashboard();
     }
 

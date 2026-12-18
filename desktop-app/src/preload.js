@@ -23,7 +23,14 @@ contextBridge.exposeInMainWorld('desktopApi', {
         exportBackup: () => ipcRenderer.invoke('db:export-backup')
     },
 
-    // Supabase Stock sync (Inventory reading, expenses & status updates ONLY)
+    // Staff Authentication (required before syncing stock)
+    auth: {
+        login: (username, password) => ipcRenderer.invoke('auth:login', { username, password }),
+        logout: () => ipcRenderer.invoke('auth:logout'),
+        getUser: () => ipcRenderer.invoke('auth:get-user')
+    },
+
+    // Cloud Stock sync (Inventory reading, expenses & status updates ONLY)
     supabase: {
         testConnection: () => ipcRenderer.invoke('supabase:test-connection'),
         getInventory: () => ipcRenderer.invoke('supabase:get-inventory'),
