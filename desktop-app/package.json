@@ -1,0 +1,68 @@
+{
+  "name": "showroom-desktop-billing",
+  "productName": "MotorLand Showroom Billing Studio",
+  "version": "1.0.0",
+  "description": "Windows Desktop App for Showroom Deal Closing, Billing & Invoicing with Local PC Storage & Supabase Sync",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "build": "electron-builder",
+    "build:win": "electron-builder --win --x64",
+    "build:portable": "electron-builder --win portable"
+  },
+  "keywords": [
+    "showroom",
+    "billing",
+    "invoicing",
+    "electron",
+    "windows",
+    "dealership"
+  ],
+  "author": "MotorLand Motors LTD",
+  "license": "ISC",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.117.3",
+    "pdf-lib": "^1.17.1",
+    "pdf-parse": "^2.4.5",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "electron": "^44.6.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.motorlandmotors.showroombilling",
+    "productName": "MotorLand Showroom Billing Studio",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Showroom Billing Studio"
+    }
+  }
+}

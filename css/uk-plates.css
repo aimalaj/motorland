@@ -1,0 +1,248 @@
+/* ==============================================================================
+   UK NUMBER PLATE STYLING & AUTHENTIC PLATE CARD
+   Realistic British vehicle registration plate components
+   Standard BSAU 145e compliant aesthetic with reflective perspex gloss & screw caps
+   ============================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Overpass:wght@800;900&display=swap');
+
+/* --------------------------------------------------------------------------
+   1. REALISTIC UK LICENSE PLATE CARD (Used in Car Detail & Top of Cards)
+   -------------------------------------------------------------------------- */
+.uk-plate-card {
+    display: flex;
+    align-items: center;
+    position: relative;
+    width: 100%;
+    max-width: 380px;
+    height: 76px;
+    margin: 0 auto;
+    background: linear-gradient(180deg, #ffe033 0%, #ffcf00 40%, #f5be00 100%);
+    border: 3px solid var(--text-primary);
+    border-radius: 10px;
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.25),
+        inset 0 2px 4px rgba(255, 255, 255, 0.6),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.2);
+    overflow: hidden;
+    user-select: none;
+    padding: 0 16px 0 0;
+}
+
+/* Acrylic Perspex Gloss Reflection */
+.uk-plate-card::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 48%;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.08) 100%);
+    pointer-events: none;
+    border-radius: 7px 7px 0 0;
+}
+
+/* Screw Caps (Fixing Bolts) */
+.uk-plate-card::before {
+    content: '';
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff 0%, #d4a000 60%, #443000 100%);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(0, 0, 0, 0.4);
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
+    z-index: 2;
+}
+
+.uk-plate-card .screw-left {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff 0%, #d4a000 60%, #443000 100%);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(0, 0, 0, 0.4);
+    top: 50%;
+    left: 64px;
+    transform: translateY(-50%);
+    z-index: 2;
+}
+
+/* Left UK Country Identifier Strip */
+.uk-plate-flag-strip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #00247d;
+    color: #ffffff;
+    width: 48px;
+    height: 100%;
+    padding: 6px 4px;
+    border-right: 2px solid #111111;
+    position: relative;
+    z-index: 1;
+}
+
+.uk-plate-flag-strip .flag-symbol {
+    font-size: 16px;
+    line-height: 1;
+    margin-bottom: 3px;
+}
+
+.uk-plate-flag-strip .flag-code {
+    font-family: 'Overpass', sans-serif;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* Plate Registration Digits */
+.uk-plate-number {
+    flex: 1;
+    text-align: center;
+    font-family: 'Overpass', 'Arial Black', Impact, sans-serif;
+    font-size: 38px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: #0a0a0a;
+    text-transform: uppercase;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+    z-index: 1;
+    line-height: 1;
+    padding-left: 6px;
+}
+
+/* BSAU Supplier Tag in tiny print */
+.uk-plate-footer-tag {
+    position: absolute;
+    bottom: 3px;
+    right: 12px;
+    font-size: 7px;
+    font-weight: 700;
+    color: rgba(0, 0, 0, 0.45);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    font-family: var(--font-body, sans-serif);
+}
+
+/* --------------------------------------------------------------------------
+   2. INLINE / BADGE UK PLATES (Compact Variants for Cards & Lists)
+   -------------------------------------------------------------------------- */
+.uk-plate {
+    display: inline-flex;
+    align-items: center;
+    height: 34px;
+    border-radius: 6px;
+    border: 2px solid #111111;
+    box-shadow:
+        0 2px 4px rgba(0, 0, 0, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    font-family: 'Overpass', 'Arial Black', Impact, sans-serif;
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+    vertical-align: middle;
+    padding-right: 10px;
+}
+
+.uk-plate-rear {
+    background: linear-gradient(180deg, #ffe033 0%, #ffcf00 45%, #f5be00 100%);
+    color: #0a0a0a;
+}
+
+.uk-plate-front {
+    background: linear-gradient(180deg, #ffffff 0%, #f5f5f5 50%, #eaeaea 100%);
+    color: #0a0a0a;
+}
+
+.uk-plate .uk-plate-flag {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: #00247d;
+    color: #ffffff;
+    width: 26px;
+    height: 100%;
+    margin-right: 8px;
+    padding: 2px 2px;
+    border-right: 1.5px solid #111111;
+}
+
+.uk-plate .uk-plate-flag-symbol {
+    font-size: 9px;
+    line-height: 1;
+}
+
+.uk-plate .uk-plate-flag-text {
+    font-size: 7px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+}
+
+.uk-plate .uk-plate-text {
+    color: #0a0a0a;
+    white-space: nowrap;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Mini Variant for Tables */
+.uk-plate-sm {
+    height: 26px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    border-radius: 4px;
+    border-width: 1.5px;
+    padding-right: 6px;
+}
+
+.uk-plate-sm .uk-plate-flag {
+    width: 18px;
+    margin-right: 5px;
+}
+
+.uk-plate-sm .uk-plate-flag-symbol {
+    font-size: 7px;
+}
+
+.uk-plate-sm .uk-plate-flag-text {
+    font-size: 5.5px;
+}
+
+/* Mobile full-width plate component */
+@media (max-width: 600px) {
+    .uk-plate-card {
+        height: 64px;
+        max-width: 100%;
+    }
+
+    .uk-plate-number {
+        font-size: 30px;
+        letter-spacing: 3px;
+    }
+
+    .uk-plate-flag-strip {
+        width: 40px;
+    }
+
+    .uk-plate-flag-strip .flag-symbol {
+        font-size: 13px;
+    }
+
+    .uk-plate-flag-strip .flag-code {
+        font-size: 9px;
+    }
+
+    .uk-plate-card .screw-left {
+        left: 50px;
+    }
+}

@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MotorLand Motors LTD - Desktop Billing & Invoicing Studio</title>
+    <!-- Google Fonts Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+        rel="stylesheet">
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Styles -->
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/invoice.css">
+    <link rel="stylesheet" href="css/doc-templates.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="brand-badge">
+                    <div class="brand-icon">
+                        <i class="fa-solid fa-car-side"></i>
+                    </div>
+                    <div>
+                        <div class="brand-title">MOTORLAND MOTORS LTD</div>
+                        <div class="brand-subtitle">Desktop Billing Studio</div>
+                    </div>
+                </div>
+                <div class="privacy-badge" title="Customer billing records & invoices are stored strictly on this PC">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>Local PC Storage (Private)</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-item active" data-view="view-stock" onclick="App.switchView('view-stock')">
+                    <i class="fa-solid fa-warehouse"></i>
+                    <span>Stock</span>
+                    <span class="badge" id="stock-count-badge">0</span>
+                </div>
+                <div class="nav-item" data-view="view-billing" onclick="App.switchView('view-billing')">
+                    <i class="fa-solid fa-file-invoice-dollar"></i>
+                    <span>Close Deal & Bill</span>
+                </div>
+                <div class="nav-item" data-view="view-invoices" onclick="App.switchView('view-invoices')">
+                    <i class="fa-solid fa-book-bookmark"></i>
+                    <span>Local Invoices Ledger</span>
+                    <span class="badge" id="invoice-count-badge">0</span>
+                </div>
+                <div class="nav-item" data-view="view-settings" onclick="App.switchView('view-settings')">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Settings & Profile</span>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="storage-status">
+                    <span class="storage-label">Local PC Database</span>
+                    <span class="storage-value">
+                        <span class="status-dot"></span>
+                        Active & Encrypted
+                    </span>
+                </div>
+                <button class="btn-icon" onclick="App.toggleTheme()" title="Toggle Theme">
+                    <i class="fa-solid fa-moon" id="theme-icon"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN WORKSPACE -->
+        <main class="main-content">
+            <!-- TOPBAR -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <h1 class="page-title" id="page-title">Stock</h1>
+                </div>
+                <div class="topbar-right">
+                    <button class="btn btn-secondary btn-sm" onclick="App.refreshStock()"
+                        title="Sync stock from Supabase">
+                        <i class="fa-solid fa-rotate" id="refresh-icon"></i>
+                        <span>Sync Stock</span>
+                    </button>
+                    <!-- Stock Export Dropdown Menu in Topbar -->
+                    <div style="position: relative; display: inline-block;">
+                        <button class="btn btn-secondary btn-sm" onclick="App.toggleStockExportMenu()"
+                            title="Export all stock, car specs, expenses, sellers & buyers to Excel / CSV"
+                            style="font-weight: 600;">
+                            <i class="fa-solid fa-file-excel" style="color: #107c41;"></i>
+                            <span>Export Stock</span>
+                            <i class="fa-solid fa-chevron-down" style="font-size: 10px; margin-left: 3px; opacity: 0.7;"></i>
+                        </button>
+                        <div id="stock-export-menu" style="display: none; position: absolute; right: 0; top: calc(100% + 6px); background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-xl); min-width: 240px; z-index: 1050; padding: 6px; overflow: hidden;">
+                            <div style="padding: 6px 10px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); border-bottom: 1px solid var(--border-color);">
+                                Export Stock Data
+                            </div>
+                            <button type="button" class="export-menu-item" onclick="App.exportStock('xlsx')" style="display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; background: none; border: none; text-align: left; font-size: 13px; color: var(--text-primary); cursor: pointer; border-radius: 4px; margin-top: 4px;">
+                                <i class="fa-solid fa-file-excel" style="color: #107c41; font-size: 16px;"></i>
+                                <div>
+                                    <div style="font-weight: 600;">Formatted Excel (.xlsx)</div>
+                                    <div style="font-size: 11px; color: var(--text-secondary);">3 Sheets: Cars, Expenses, Buyers</div>
+                                </div>
+                            </button>
+                            <button type="button" class="export-menu-item" onclick="App.exportStock('csv')" style="display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; background: none; border: none; text-align: left; font-size: 13px; color: var(--text-primary); cursor: pointer; border-radius: 4px;">
+                                <i class="fa-solid fa-file-csv" style="color: #2563eb; font-size: 16px;"></i>
+                                <div>
+                                    <div style="font-weight: 600;">Universal CSV (.csv)</div>
+                                    <div style="font-size: 11px; color: var(--text-secondary);">Car-level flat format</div>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" onclick="App.openDocGenerator()"
+                        title="Open Document Studio for all 8 contracts">
+                        <i class="fa-solid fa-file-contract"></i>
+                        <span>Create Docs</span>
+                    </button>
+                    <button class="btn btn-secondary btn-sm" onclick="App.openInvoicesFolder()"
+                        title="Open PDF invoices folder on PC">
+                        <i class="fa-solid fa-folder-open"></i>
+                        <span>PDF Invoices</span>
+                    </button>
+                    <button class="btn btn-primary btn-sm" onclick="App.startNewDeal()">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>New Deal</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- VIEW 1: LIVE STOCK (FROM SUPABASE) -->
+            <section class="view-panel active" id="view-stock">
+                <!-- Stock Summary Stats -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon blue">
+                            <i class="fa-solid fa-car"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Available Vehicles</span>
+                            <span class="stat-val" id="stat-avail-count">0</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon green">
+                            <i class="fa-solid fa-sterling-sign"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Total Stock Value</span>
+                            <span class="stat-val" id="stat-stock-value">£0.00</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon purple">
+                            <i class="fa-solid fa-wrench"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">In Preparation</span>
+                            <span class="stat-val" id="stat-prep-count">0</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon amber">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Marked Sold</span>
+                            <span class="stat-val" id="stat-sold-count">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filters & Search -->
+                <div class="filter-bar">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="stock-search" placeholder="Search by Reg plate, make, model..."
+                            oninput="App.filterStock()">
+                    </div>
+                    <div class="filter-tabs">
+                        <button class="filter-btn active" data-filter="available"
+                            onclick="App.setStockFilter('available')">Available Stock</button>
+                        <button class="filter-btn" data-filter="ready_for_sale"
+                            onclick="App.setStockFilter('ready_for_sale')">Ready For Sale</button>
+                        <button class="filter-btn" data-filter="in_stock" onclick="App.setStockFilter('in_stock')">In
+                            Stock</button>
+                        <button class="filter-btn" data-filter="in_preparation"
+                            onclick="App.setStockFilter('in_preparation')">In Prep</button>
+                        <button class="filter-btn" data-filter="reserved"
+                            onclick="App.setStockFilter('reserved')">Reserved</button>
+                        <button class="filter-btn" data-filter="sold" onclick="App.setStockFilter('sold')">Sold</button>
+                        <button class="filter-btn" data-filter="all" onclick="App.setStockFilter('all')">All</button>
+                    </div>
+                    <div class="stock-export-bar-actions">
+                        <button class="btn-export-excel" onclick="App.exportStock('xlsx')" title="Export full stock, expenses & buyer ledger to formatted Excel spreadsheet">
+                            <i class="fa-solid fa-file-excel"></i>
+                            <span>Export Excel (.xlsx)</span>
+                        </button>
+                        <button class="btn btn-secondary btn-sm" onclick="App.exportStock('csv')" title="Export stock data to CSV">
+                            <i class="fa-solid fa-file-csv"></i>
+                            <span>CSV</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cars Grid -->
+                <div class="cars-grid" id="cars-grid">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </section>
+
+            <!-- VIEW 2: CLOSE DEAL & BILLING STUDIO -->
+            <section class="view-panel" id="view-billing">
+                <form id="deal-form" onsubmit="App.handleFinalizeDeal(event)">
+                    <div class="billing-studio-grid">
+                        <!-- LEFT COLUMN: DEAL DETAILS FORM -->
+                        <div class="billing-form-col">
+                            <!-- VEHICLE SELECTION CARD -->
+                            <div class="billing-card">
+                                <div class="billing-card-header">
+                                    <div class="billing-card-title">
+                                        <i class="fa-solid fa-car" style="color: var(--color-primary);"></i>
+                                        <span>1. Select Vehicle to Bill</span>
+                                    </div>
+                                    <div style="display: flex; gap: 8px; align-items: center;">
+                                        <span id="selected-car-badge" class="badge"
+                                            style="background: var(--color-primary-light); color: var(--color-primary); padding: 4px 8px; border-radius: 4px; font-weight: 600;">None
+                                            Selected</span>
+                                        <button type="button" class="btn btn-secondary btn-sm"
+                                            onclick="App.openDocGeneratorFromBilling()"
+                                            title="Generate Contracts & Inspection for this selected vehicle">
+                                            <i class="fa-solid fa-file-contract"></i> Create Docs
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="deal-car-select">Choose Vehicle from Supabase Inventory</label>
+                                    <select id="deal-car-select" class="form-select"
+                                        onchange="App.onCarSelected(this.value)">
+                                        <option value="">-- Choose vehicle from stock --</option>
+                                    </select>
+                                </div>
+
+                                <!-- Vehicle Preview Details -->
+                                <div id="selected-car-preview"
+                                    style="display: none; background: var(--bg-card); padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-top: 10px;">
+                                    <div
+                                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                        <div id="preview-plate-box"></div>
+                                        <div id="preview-car-title" style="font-weight: 700; font-size: 15px;"></div>
+                                    </div>
+                                    <div id="preview-car-meta"
+                                        style="font-size: 12px; color: var(--text-secondary); display: flex; gap: 10px; flex-wrap: wrap;">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- CUSTOMER DETAILS CARD -->
+                            <div class="billing-card">
+                                <div class="billing-card-header">
+                                    <div class="billing-card-title">
+                                        <i class="fa-solid fa-user-tag" style="color: var(--color-success);"></i>
+                                        <span>2. Customer / Purchaser Details</span>
+                                    </div>
+                                    <span style="font-size: 11px; color: var(--text-muted);"><i
+                                            class="fa-solid fa-lock"></i> Kept strictly on local PC</span>
+                                </div>
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label for="cust-name">Full Customer / Buyer Name *</label>
+                                        <input type="text" id="cust-name" class="form-input"
+                                            placeholder="e.g. Johnathan Smith" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="cust-phone">Contact Telephone *</label>
+                                        <input type="text" id="cust-phone" class="form-input"
+                                            placeholder="e.g. 07700 900123" required>
+                                    </div>
+                                </div>
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label for="cust-email">Email Address</label>
+                                        <input type="email" id="cust-email" class="form-input"
+                                            placeholder="e.g. john.smith@example.com">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="cust-id-num">Driving Licence / ID No.</label>
+                                        <input type="text" id="cust-id-num" class="form-input"
+                                            placeholder="e.g. SMITH705128J99AB">
+                                    </div>
+                                </div>
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label for="cust-address">Street Address</label>
+                                        <input type="text" id="cust-address" class="form-input"
+                                            placeholder="e.g. 14 Windsor Close">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="cust-postcode">Postcode (UK)</label>
+                                        <input type="text" id="cust-postcode" class="form-input"
+                                            placeholder="e.g. M1 4AB">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- FINANCIAL PRICING & ADD-ONS -->
+                            <div class="billing-card">
+                                <div class="billing-card-header">
+                                    <div class="billing-card-title">
+                                        <i class="fa-solid fa-tags" style="color: var(--color-purple);"></i>
+                                        <span>3. Agreed Vehicle Price & Part-Exchange</span>
+                                    </div>
+                                </div>
+                                <div class="form-grid-3">
+                                    <div class="form-group">
+                                        <label for="price-vehicle">Vehicle Sale Price *</label>
+                                        <div class="form-input-currency">
+                                            <span class="currency-symbol">£</span>
+                                            <input type="number" id="price-vehicle" class="form-input" step="0.01"
+                                                min="0" placeholder="0.00" oninput="App.recalculate()" required>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="price-warranty">Warranty / Protection</label>
+                                        <div class="form-input-currency">
+                                            <span class="currency-symbol">£</span>
+                                            <input type="number" id="price-warranty" class="form-input" step="0.01"
+                                                min="0" value="0.00" oninput="App.recalculate()">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="price-admin">Admin / Prep Fee</label>
+                                        <div class="form-input-currency">
+                                            <span class="currency-symbol">£</span>
+                                            <input type="number" id="price-admin" class="form-input" step="0.01" min="0"
+                                                value="0.00" oninput="App.recalculate()">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-grid-2" style="margin-top: 8px;">
+                                    <div class="form-group">
+                                        <label for="px-reg">Part Exchange (P/X) Reg Plate</label>
+                                        <input type="text" id="px-reg" class="form-input" placeholder="e.g. LP18 XYZ"
+                                            style="text-transform: uppercase;">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="px-model">P/X Make & Model</label>
+                                        <input type="text" id="px-model" class="form-input"
+                                            placeholder="e.g. 2018 Ford Fiesta Titanium">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="px-allowance">P/X Trade-In Allowance Value</label>
+                                    <div class="form-input-currency">
+                                        <span class="currency-symbol">£</span>
+                                        <input type="number" id="px-allowance" class="form-input" step="0.01" min="0"
+                                            value="0.00" oninput="App.recalculate()">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- PAYMENT BREAKDOWN -->
+                            <div class="billing-card">
+                                <div class="billing-card-header">
+                                    <div class="billing-card-title">
+                                        <i class="fa-solid fa-money-check-dollar"
+                                            style="color: var(--color-amber);"></i>
+                                        <span>4. Payment Method Allocation</span>
+                                    </div>
+                                    <span style="font-size: 11px; color: var(--text-secondary);">Direct settlements
+                                        paid</span>
+                                </div>
+                                <div class="payment-methods-grid">
+                                    <div class="form-group">
+                                        <label for="pay-cash"><i class="fa-solid fa-money-bill-wave"
+                                                style="color: var(--color-success);"></i> Cash</label>
+                                        <div class="form-input-currency">
+                                            <span class="currency-symbol">£</span>
+                                            <input type="number" id="pay-cash" class="form-input" step="0.01" min="0"
+                                                value="0.00" oninput="App.recalculate()">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="pay-bank"><i class="fa-solid fa-building-columns"
+                                                style="color: var(--color-primary);"></i> Bank Transfer / BACS</label>
+                                        <div class="form-input-currency">
+                                            <span class="currency-symbol">£</span>
+                                            <input type="number" id="pay-bank" class="form-input" step="0.01" min="0"
+                                                value="0.00" oninput="App.recalculate()">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="pay-card"><i class="fa-solid fa-credit-card"
+                                                style="color: var(--color-purple);"></i> Debit / Credit Card</label>
+                                        <div class="form-input-currency">
+                                            <span class="currency-symbol">£</span>
+                                            <input type="number" id="pay-card" class="form-input" step="0.01" min="0"
+                                                value="0.00" oninput="App.recalculate()">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="pay-finance"><i class="fa-solid fa-file-contract"
+                                                style="color: var(--color-amber);"></i> Finance Agreement</label>
+                                        <div class="form-input-currency">
+                                            <span class="currency-symbol">£</span>
+                                            <input type="number" id="pay-finance" class="form-input" step="0.01" min="0"
+                                                value="0.00" oninput="App.recalculate()">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-grid-2" style="margin-top: 14px;">
+                                    <div class="form-group">
+                                        <label for="pay-deposit">Deposit Received in Advance</label>
+                                        <div class="form-input-currency">
+                                            <span class="currency-symbol">£</span>
+                                            <input type="number" id="pay-deposit" class="form-input" step="0.01" min="0"
+                                                value="0.00" oninput="App.recalculate()">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="finance-company">Finance Lender Name (if applicable)</label>
+                                        <input type="text" id="finance-company" class="form-input"
+                                            placeholder="e.g. MotoNovo / Close Brothers">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- INVOICE METADATA & TERMS -->
+                            <div class="billing-card">
+                                <div class="billing-card-header">
+                                    <div class="billing-card-title">
+                                        <i class="fa-solid fa-file-lines" style="color: var(--color-primary);"></i>
+                                        <span>5. Invoice Terms & Legal Notices</span>
+                                    </div>
+                                </div>
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label for="invoice-date">Invoice / Sale Date</label>
+                                        <input type="date" id="invoice-date" class="form-input" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="invoice-preview-num">Assigned Invoice Number</label>
+                                        <input type="text" id="invoice-preview-num" class="form-input" readonly
+                                            style="font-family: var(--font-mono); font-weight: bold; background: var(--bg-card);">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="warranty-terms">Warranty Description on Invoice</label>
+                                    <input type="text" id="warranty-terms" class="form-input"
+                                        value="3 Months / 3,000 miles mechanical breakdown warranty included.">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- RIGHT COLUMN: FINANCIAL SETTLEMENT CARD -->
+                        <div class="settlement-col">
+                            <div class="settlement-card">
+                                <div class="billing-card-title" style="margin-bottom: 14px;">
+                                    <i class="fa-solid fa-receipt"></i>
+                                    <span>Deal Settlement Summary</span>
+                                </div>
+
+                                <div class="settlement-row">
+                                    <span>Agreed Vehicle Price</span>
+                                    <span id="summary-vehicle-price" style="font-weight: 600;">£0.00</span>
+                                </div>
+                                <div class="settlement-row">
+                                    <span>Warranty & Add-ons</span>
+                                    <span id="summary-addons" style="font-weight: 600;">£0.00</span>
+                                </div>
+                                <div class="settlement-row subtotal">
+                                    <span>Subtotal</span>
+                                    <span id="summary-subtotal">£0.00</span>
+                                </div>
+                                <div class="settlement-row" style="color: #ef4444;">
+                                    <span>Less Part Exchange</span>
+                                    <span id="summary-px">-£0.00</span>
+                                </div>
+                                <div class="settlement-row grand-total">
+                                    <span>NET PAYABLE</span>
+                                    <span id="summary-net-payable" style="color: var(--color-primary);">£0.00</span>
+                                </div>
+                                <div class="settlement-row" style="margin-top: 8px;">
+                                    <span>Deposit Deducted</span>
+                                    <span id="summary-deposit" style="color: var(--color-success);">-£0.00</span>
+                                </div>
+                                <div class="settlement-row">
+                                    <span>Direct Payments Paid</span>
+                                    <span id="summary-direct-paid" style="font-weight: 600;">£0.00</span>
+                                </div>
+
+                                <div class="settlement-row balance">
+                                    <span>OUTSTANDING BALANCE</span>
+                                    <span id="summary-balance" style="font-size: 16px;">£0.00</span>
+                                </div>
+
+                                <div id="reconciliation-badge" class="reconciliation-badge settled">
+                                    <i class="fa-solid fa-check-circle"></i> Fully Settled & Reconciled
+                                </div>
+
+                                <!-- SUPABASE STATUS SYNC OPTION -->
+                                <div
+                                    style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-color);">
+                                    <div class="form-group" style="margin-bottom: 8px;">
+                                        <label for="supabase-sync-status">Change Supabase Status to:</label>
+                                        <select id="supabase-sync-status" class="form-select">
+                                            <option value="sold" selected>sold (Recommended - moves to Sold list)
+                                            </option>
+                                            <option value="completed">completed</option>
+                                        </select>
+                                    </div>
+                                    <div
+                                        style="font-size: 11px; color: var(--text-muted); line-height: 1.35; margin-bottom: 14px;">
+                                        <i class="fa-solid fa-shield-halved" style="color: var(--color-success);"></i>
+                                        <strong>Confidentiality Guarantee:</strong> Only the status is synced to
+                                        Supabase. All invoice, customer and billing numbers stay on this PC.
+                                    </div>
+
+                                    <button type="submit" class="btn btn-success"
+                                        style="width: 100%; padding: 12px; font-size: 14px; margin-bottom: 8px;">
+                                        <i class="fa-solid fa-check-double"></i>
+                                        <span>Finalize Deal & Generate Invoice</span>
+                                    </button>
+
+                                    <button type="button" class="btn btn-secondary"
+                                        style="width: 100%; padding: 8px; font-size: 12px;"
+                                        onclick="App.handleSaveOfflineDeal()">
+                                        <i class="fa-solid fa-floppy-disk"></i>
+                                        <span>Save Locally Only (Offline / No Cloud Sync)</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- VIEW 3: LOCAL INVOICES & SALES LEDGER -->
+            <section class="view-panel" id="view-invoices">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon green">
+                            <i class="fa-solid fa-sterling-sign"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Total Local Revenue</span>
+                            <span class="stat-val" id="ledger-total-revenue">£0.00</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon blue">
+                            <i class="fa-solid fa-file-invoice"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Invoices Generated</span>
+                            <span class="stat-val" id="ledger-total-invoices">0</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon amber">
+                            <i class="fa-solid fa-money-bill-wave"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Cash Collected</span>
+                            <span class="stat-val" id="ledger-cash-collected">£0.00</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon purple">
+                            <i class="fa-solid fa-building-columns"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">Bank Transfers</span>
+                            <span class="stat-val" id="ledger-bank-collected">£0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="filter-bar">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="invoice-search"
+                            placeholder="Search invoices by customer, reg plate, invoice #..."
+                            oninput="App.filterInvoices()">
+                    </div>
+                    <div>
+                        <button class="btn btn-secondary btn-sm" onclick="App.openInvoicesFolder()">
+                            <i class="fa-solid fa-folder-open"></i>
+                            <span>Open Invoices Folder</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table" id="invoices-table">
+                        <thead>
+                            <tr>
+                                <th>Invoice #</th>
+                                <th>Date</th>
+                                <th>Customer Name</th>
+                                <th>Vehicle (Reg)</th>
+                                <th>Sale Price</th>
+                                <th>Total Paid</th>
+                                <th>Balance Due</th>
+                                <th>Status</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="invoices-table-body">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- VIEW 4: SETTINGS & DEALERSHIP PROFILE -->
+            <section class="view-panel" id="view-settings">
+                <div style="max-width: 860px; margin: 0 auto;">
+                    <div class="billing-card">
+                        <div class="billing-card-header">
+                            <div class="billing-card-title">
+                                <i class="fa-solid fa-building" style="color: var(--color-primary);"></i>
+                                <span>Dealership Profile & Invoice Header</span>
+                            </div>
+                        </div>
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label for="set-company-name">Company / Trading Name</label>
+                                <input type="text" id="set-company-name" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="set-tagline">Tagline</label>
+                                <input type="text" id="set-tagline" class="form-input">
+                            </div>
+                        </div>
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label for="set-comp-reg">Company Reg Number</label>
+                                <input type="text" id="set-comp-reg" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="set-vat-no">VAT Number</label>
+                                <input type="text" id="set-vat-no" class="form-input">
+                            </div>
+                        </div>
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label for="set-address1">Address Line 1</label>
+                                <input type="text" id="set-address1" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="set-address2">Address Line 2</label>
+                                <input type="text" id="set-address2" class="form-input">
+                            </div>
+                        </div>
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label for="set-city">City</label>
+                                <input type="text" id="set-city" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="set-postcode">Postcode</label>
+                                <input type="text" id="set-postcode" class="form-input">
+                            </div>
+                        </div>
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label for="set-phone">Phone Number</label>
+                                <input type="text" id="set-phone" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="set-email">Email Address</label>
+                                <input type="email" id="set-email" class="form-input">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="billing-card">
+                        <div class="billing-card-header">
+                            <div class="billing-card-title">
+                                <i class="fa-solid fa-cloud" style="color: var(--color-purple);"></i>
+                                <span>Supabase Inventory Sync Settings</span>
+                            </div>
+                            <button class="btn btn-secondary btn-sm" onclick="App.testSupabaseConnection()">
+                                <i class="fa-solid fa-plug"></i> Test Connection
+                            </button>
+                        </div>
+                        <div class="form-group">
+                            <label for="set-supabase-url">Supabase Project URL</label>
+                            <input type="text" id="set-supabase-url" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="set-supabase-key">Supabase Anon Key</label>
+                            <input type="text" id="set-supabase-key" class="form-input">
+                        </div>
+                    </div>
+
+                    <div class="billing-card">
+                        <div class="billing-card-header">
+                            <div class="billing-card-title">
+                                <i class="fa-solid fa-hard-drive" style="color: var(--color-success);"></i>
+                                <span>Local PC Data Storage Paths</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Local Database Folder (%APPDATA%)</label>
+                            <div style="display: flex; gap: 8px;">
+                                <input type="text" id="set-data-path" class="form-input" readonly
+                                    style="flex: 1; font-family: var(--font-mono); font-size: 12px;">
+                                <button class="btn btn-secondary btn-sm" onclick="App.openDataFolder()">Open
+                                    Folder</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>PDF Invoices Folder</label>
+                            <div style="display: flex; gap: 8px;">
+                                <input type="text" id="set-invoices-path" class="form-input" readonly
+                                    style="flex: 1; font-family: var(--font-mono); font-size: 12px;">
+                                <button class="btn btn-secondary btn-sm" onclick="App.openInvoicesFolder()">Open
+                                    Folder</button>
+                            </div>
+                        </div>
+                        <div style="margin-top: 14px;">
+                            <button class="btn btn-secondary btn-sm" onclick="App.exportFullBackup()">
+                                <i class="fa-solid fa-download"></i> Backup Full Database (.json)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="text-align: right; margin-bottom: 40px;">
+                        <button class="btn btn-primary" onclick="App.saveSettings()">
+                            <i class="fa-solid fa-floppy-disk"></i> Save Settings
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- INVOICE PREVIEW MODAL -->
+    <div class="modal-overlay" id="modal-invoice-preview">
+        <div class="modal-container" style="max-width: 920px; height: 92vh;">
+            <div class="modal-header">
+                <div class="modal-title" id="preview-modal-title">Vehicle Sales Invoice</div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary btn-sm" onclick="App.printCurrentInvoice()">
+                        <i class="fa-solid fa-print"></i> Print
+                    </button>
+                    <button class="btn btn-primary btn-sm" onclick="App.exportCurrentInvoicePdf()">
+                        <i class="fa-solid fa-file-pdf"></i> Save as PDF
+                    </button>
+                    <button class="btn-icon" onclick="App.closeInvoiceModal()" title="Close">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-body" style="padding: 0; background: #525659; display: flex; justify-content: center;">
+                <iframe id="invoice-preview-frame"
+                    style="width: 100%; height: 100%; border: none; background: #ffffff;"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- DEAL SUCCESS MODAL -->
+    <div class="modal-overlay" id="modal-deal-success">
+        <div class="modal-container" style="max-width: 520px;">
+            <div class="modal-header">
+                <div class="modal-title"
+                    style="color: var(--color-success); display: flex; align-items: center; gap: 8px;">
+                    <i class="fa-solid fa-circle-check"></i> Deal Finalized Successfully!
+                </div>
+            </div>
+            <div class="modal-body" style="text-align: center; padding: 24px;">
+                <div style="font-size: 48px; color: var(--color-success); margin-bottom: 12px;">
+                    <i class="fa-solid fa-file-circle-check"></i>
+                </div>
+                <h3 id="success-invoice-num" style="font-size: 20px; font-weight: 700; margin-bottom: 6px;">
+                    INV-2026-0001</h3>
+                <p id="success-car-desc" style="color: var(--text-secondary); font-size: 13.5px; margin-bottom: 16px;">
+                    2021 BMW 3 Series (AB21 CDE)</p>
+
+                <div
+                    style="background: var(--bg-card); padding: 12px; border-radius: var(--radius-md); text-align: left; font-size: 12.5px; line-height: 1.5; margin-bottom: 20px;">
+                    <div style="color: var(--color-success); font-weight: 600; margin-bottom: 4px;">
+                        <i class="fa-solid fa-check"></i> Saved locally on your PC
+                    </div>
+                    <div style="color: var(--color-primary); font-weight: 600;">
+                        <i class="fa-solid fa-check"></i> Car status marked as <strong
+                            id="success-status-text">sold</strong> in Supabase
+                    </div>
+                    <div style="color: var(--text-muted); font-size: 11.5px; margin-top: 6px;">
+                        No customer personal or billing details were uploaded to the live cloud.
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 10px; justify-content: center;">
+                    <button class="btn btn-secondary" onclick="App.printFromSuccessModal()">
+                        <i class="fa-solid fa-print"></i> Print Invoice
+                    </button>
+                    <button class="btn btn-primary" onclick="App.viewFromSuccessModal()">
+                        <i class="fa-solid fa-eye"></i> View Invoice
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content: center;">
+                <button class="btn btn-secondary btn-sm" onclick="App.closeSuccessModal()">Return to Stock</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DOCUMENT TEMPLATES & CONTRACTS STUDIO MODAL -->
+    <div class="modal-overlay" id="modal-doc-generator">
+        <div class="modal-container modal-doc-studio">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div
+                        style="width: 32px; height: 32px; border-radius: 8px; background: var(--color-primary-light); color: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 15px;">
+                        <i class="fa-solid fa-file-contract"></i>
+                    </div>
+                    <div>
+                        <div class="modal-title" id="doc-modal-title" style="font-size: 16px; font-weight: 700;">Vehicle
+                            Document Studio</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">A4 Auto-Filled Contracts & Handover
+                            Documents</div>
+                    </div>
+                    <div id="doc-modal-car-badge" class="badge"
+                        style="background: var(--color-primary-light); color: var(--color-primary); margin-left: 8px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px;">
+                        No Car Selected
+                    </div>
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <button class="btn btn-secondary btn-sm" onclick="App.openDownloadsFolder()"
+                        title="Open Downloads folder on PC">
+                        <i class="fa-solid fa-folder-open"></i> Downloads Folder
+                    </button>
+                    <button class="btn btn-success btn-sm" onclick="App.saveCurrentDocToDownloads()"
+                        title="Save crisp A4 PDF directly into Downloads folder">
+                        <i class="fa-solid fa-download"></i> Save to Downloads
+                    </button>
+                    <button class="btn btn-primary btn-sm" onclick="App.printCurrentDoc()"
+                        title="Print directly on A4 paper">
+                        <i class="fa-solid fa-print"></i> Print on A4
+                    </button>
+                    <button class="btn-icon" onclick="App.closeDocModal()" title="Close Studio">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="doc-studio-layout">
+                <!-- LEFT SIDEBAR: TEMPLATES, DATA & CONDITIONS -->
+                <div class="doc-studio-sidebar">
+                    <!-- CAR SELECTION DROPDOWN -->
+                    <div class="doc-studio-section">
+                        <div class="doc-studio-section-title">
+                            <span>Target Vehicle</span>
+                            <span id="doc-car-count-badge" class="badge">Stock</span>
+                        </div>
+                        <select id="doc-car-select" class="form-select" onchange="App.onDocCarChanged(this.value)">
+                            <option value="">-- Choose vehicle from stock --</option>
+                        </select>
+                    </div>
+
+                    <!-- TEMPLATES LIST (THE 6 CORE TEMPLATES) -->
+                    <div class="doc-studio-section" style="flex-shrink: 0;">
+                        <div class="doc-studio-section-title">
+                            <span>Contract / Document Template</span>
+                            <span class="badge" style="background: var(--color-purple); color: #fff;">6 Documents</span>
+                        </div>
+                        <div class="doc-template-list" id="doc-template-list">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+
+                    <!-- DYNAMIC CONDITIONS & CHECKBOXES -->
+                    <div class="doc-studio-section" id="doc-conditions-section">
+                        <div class="doc-studio-section-title">
+                            <span>Document Clauses & Conditions</span>
+                            <span style="font-size: 10px; color: var(--color-primary); cursor: pointer;"
+                                onclick="App.resetDocConditions()">Reset Defaults</span>
+                        </div>
+                        <div class="doc-conditions-group" id="doc-conditions-group">
+                            <!-- Populated dynamically based on active template -->
+                        </div>
+                    </div>
+
+                    <!-- QUICK BUYER & DEAL DATA SYNC -->
+                    <div class="doc-studio-section">
+                        <div class="doc-studio-section-title">
+                            <span>Buyer & Settlement Details</span>
+                            <span style="font-size: 10.5px; color: var(--text-muted);"><i class="fa-solid fa-lock"></i>
+                                Local</span>
+                        </div>
+                        <div class="doc-quick-form">
+                            <div>
+                                <label
+                                    style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 2px;">Customer
+                                    / Buyer Name</label>
+                                <input type="text" id="doc-quick-name" class="doc-quick-input"
+                                    placeholder="e.g. Johnathan Smith" oninput="App.onDocQuickDataChange()">
+                            </div>
+                            <div class="doc-quick-grid-2">
+                                <div>
+                                    <label
+                                        style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 2px;">Phone
+                                        Number</label>
+                                    <input type="text" id="doc-quick-phone" class="doc-quick-input"
+                                        placeholder="e.g. 07860123456" oninput="App.onDocQuickDataChange()">
+                                </div>
+                                <div>
+                                    <label
+                                        style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 2px;">Postcode</label>
+                                    <input type="text" id="doc-quick-postcode" class="doc-quick-input"
+                                        placeholder="e.g. IG2 7DS" oninput="App.onDocQuickDataChange()">
+                                </div>
+                            </div>
+                            <div>
+                                <label
+                                    style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 2px;">Street
+                                    Address</label>
+                                <input type="text" id="doc-quick-address" class="doc-quick-input"
+                                    placeholder="e.g. 14 Windsor Close" oninput="App.onDocQuickDataChange()">
+                            </div>
+                            <div class="doc-quick-grid-2">
+                                <div>
+                                    <label
+                                        style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 2px;">Agreed
+                                        Sale Price (£)</label>
+                                    <input type="number" id="doc-quick-price" class="doc-quick-input" step="0.01"
+                                        min="0" placeholder="0.00" oninput="App.onDocQuickDataChange()">
+                                </div>
+                                <div>
+                                    <label
+                                        style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 2px;">Deposit
+                                        Received (£)</label>
+                                    <input type="number" id="doc-quick-deposit" class="doc-quick-input" step="0.01"
+                                        min="0" placeholder="0.00" oninput="App.onDocQuickDataChange()">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT MAIN PREVIEW VIEWPORT -->
+                <div class="doc-studio-preview">
+                    <div class="doc-preview-toolbar">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span class="pill-badge-a4"><i class="fa-solid fa-print"></i> A4 Print Scale (210mm ×
+                                297mm)</span>
+                            <span id="doc-page-count-badge" style="color: #94a3b8; font-size: 11.5px;">2 Pages</span>
+                        </div>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <button class="btn btn-secondary btn-sm" onclick="App.refreshDocPreview()"
+                                title="Refresh Preview"
+                                style="padding: 3px 8px; font-size: 11px; background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); color: #fff;">
+                                <i class="fa-solid fa-arrows-rotate"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="doc-preview-viewport">
+                        <iframe id="doc-preview-frame" class="doc-preview-frame"></iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EXPORT SUCCESS MODAL -->
+    <div class="modal-overlay" id="modal-export-success">
+        <div class="modal-container" style="max-width: 540px;">
+            <div class="modal-header" style="background: linear-gradient(135deg, rgba(16, 124, 65, 0.15), rgba(16, 124, 65, 0.05)); border-bottom: 1px solid rgba(16, 124, 65, 0.25);">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 38px; height: 38px; border-radius: 50%; background: #107c41; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px; box-shadow: 0 2px 8px rgba(16, 124, 65, 0.4);">
+                        <i class="fa-solid fa-file-excel"></i>
+                    </div>
+                    <div>
+                        <h3 class="modal-title" style="margin: 0; font-size: 16px;">Stock Export Completed</h3>
+                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Saved to your PC Downloads folder</div>
+                    </div>
+                </div>
+                <button class="btn-icon" onclick="App.closeExportSuccessModal()" title="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body" style="padding: 20px 24px;">
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 16px;">
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                        <i class="fa-solid fa-table" style="color: #107c41; font-size: 15px;"></i>
+                        <span id="export-modal-filename" style="font-weight: 700; font-size: 13.5px; color: var(--text-primary); word-break: break-all;">stock_export.xlsx</span>
+                    </div>
+                    <div id="export-modal-summary" style="font-size: 12px; color: var(--text-secondary); margin-left: 25px; margin-bottom: 8px;">
+                        0 vehicles • 0 itemized expenses • 0 buyer records
+                    </div>
+                    <div style="background: var(--bg-surface); padding: 8px 12px; border-radius: 4px; border: 1px dashed var(--border-color); font-family: monospace; font-size: 11px; color: var(--text-secondary); word-break: break-all;" id="export-modal-path">
+                        /Users/.../Downloads/...
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; color: var(--text-secondary); background: rgba(0,0,0,0.02); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                    <div><i class="fa-solid fa-check" style="color: var(--color-success); margin-right: 6px;"></i><strong>Car Specs:</strong> Reg, VIN, Make, Model, Fuel, Gearbox, Mileage, Buy & Retail Price</div>
+                    <div><i class="fa-solid fa-check" style="color: var(--color-success); margin-right: 6px;"></i><strong>Expenses:</strong> Refurb costs, mechanics, parts, vendor receipts & totals</div>
+                    <div><i class="fa-solid fa-check" style="color: var(--color-success); margin-right: 6px;"></i><strong>Seller Info:</strong> Name, phone, purchase location, investor code</div>
+                    <div><i class="fa-solid fa-check" style="color: var(--color-success); margin-right: 6px;"></i><strong>Buyer Ledger:</strong> Sold customer details, invoice ref, payment breakdown</div>
+                </div>
+            </div>
+            <div class="modal-footer" style="padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); background: var(--bg-card);">
+                <button class="btn btn-secondary btn-sm" onclick="App.closeExportSuccessModal()">
+                    Close
+                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary btn-sm" id="export-btn-open-folder">
+                        <i class="fa-solid fa-folder-open"></i> Show in Folder
+                    </button>
+                    <button class="btn btn-primary btn-sm" id="export-btn-open-file" style="background: #107c41; border-color: #0e6b37;">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Open File
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SOLD CAR DOCUMENTS REVIEW & DIRECT PC PREVIEW MODAL -->
+    <div class="modal-overlay" id="modal-sold-car-docs">
+        <div class="modal-container modal-sold-docs-container">
+            <!-- HEADER -->
+            <div class="modal-header" style="background: linear-gradient(135deg, rgba(2, 132, 199, 0.12), rgba(15, 23, 42, 0.4)); border-bottom: 1px solid var(--border-color); padding: 14px 20px;">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <div id="sold-docs-plate-box">
+                        <!-- Plate badge injected via JS -->
+                    </div>
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <h3 class="modal-title" id="sold-docs-car-title" style="margin: 0; font-size: 16px;">Sold Vehicle Documents</h3>
+                            <span class="status-badge" style="background: rgba(2, 132, 199, 0.15); color: #38bdf8; border: 1px solid rgba(2, 132, 199, 0.3); font-size: 11px; padding: 2px 8px;">
+                                <i class="fa-solid fa-hard-drive"></i> Local PC Storage
+                            </span>
+                        </div>
+                        <div id="sold-docs-buyer-desc" style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
+                            Buyer Details • Invoice • Handover Records
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button class="btn btn-secondary btn-sm" onclick="App.reloadSoldCarDocuments()" title="Rescan local folders for documents">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                        <span>Rescan PC</span>
+                    </button>
+                    <button class="btn btn-secondary btn-sm" onclick="App.openDownloadsFolder()" title="Open PC Downloads Folder">
+                        <i class="fa-solid fa-folder-open"></i>
+                        <span>Downloads</span>
+                    </button>
+                    <button class="btn-icon" onclick="App.closeSoldCarDocsModal()" title="Close">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- BODY: 2-COLUMN MASTER-DETAIL -->
+            <div class="sold-docs-layout">
+                <!-- LEFT SIDEBAR: DOCUMENTS LIST -->
+                <div class="sold-docs-sidebar">
+                    <div class="sold-docs-sidebar-header">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <i class="fa-solid fa-folder-tree" style="color: #38bdf8; font-size: 13px;"></i>
+                            <span style="font-weight: 700; font-size: 12.5px; color: var(--text-primary);">Saved & Printed Files</span>
+                        </div>
+                        <span class="badge" id="sold-docs-count-badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); font-size: 10.5px;">
+                            0 Found
+                        </span>
+                    </div>
+
+                    <div class="sold-docs-list" id="sold-docs-list">
+                        <!-- Populated dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- RIGHT VIEWPORT: DIRECT FILE PREVIEW -->
+                <div class="sold-docs-preview-viewport">
+                    <div class="sold-preview-toolbar">
+                        <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                            <i class="fa-solid fa-file-pdf" style="color: #ef4444; font-size: 16px;"></i>
+                            <div style="min-width: 0;">
+                                <div id="sold-preview-title" style="font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                    Select a document from the list
+                                </div>
+                                <div id="sold-preview-size-badge" style="font-size: 11px; color: var(--text-secondary);">
+                                    Local Disk
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div class="sold-preview-path-bar" id="sold-preview-path" title="File location on local PC">
+                                Local path
+                            </div>
+                            <button class="btn btn-secondary btn-sm" onclick="App.showSoldDocInFolder()" title="Show in Finder / Windows Explorer">
+                                <i class="fa-solid fa-folder-open"></i> Show in Folder
+                            </button>
+                            <button class="btn btn-primary btn-sm" onclick="App.openSoldDocInDefaultApp()" title="Open in Adobe Acrobat / Default PDF Viewer" style="background: #0284c7; border-color: #0369a1;">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i> Open in System App
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="sold-preview-loading" style="display: none; flex: 1; align-items: center; justify-content: center; background: #0b1120;">
+                        <!-- Loading or error injected via JS -->
+                    </div>
+
+                    <iframe id="sold-doc-preview-frame" class="sold-doc-frame" src="about:blank"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- SCRIPTS -->
+    <script src="js/billing.js"></script>
+    <script src="js/doc-templates.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>

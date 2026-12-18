@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>MotorLand Motors LTD | Showroom Vehicle Acquisition & Expense Management</title>
+    <meta name="description"
+        content="Clean, mobile-first showroom app for UK car dealerships to track purchases, refurbishment expenses, break-even costs, and profit margins.">
+    <!-- Font Awesome 6 Free CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/uk-plates.css">
+    <!-- Supabase JS Client v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body>
+
+    <!-- TOP NAVIGATION (CLEAN & MINIMAL) -->
+    <header class="navbar">
+        <a href="index.html" class="brand-wrapper">
+            <div class="brand-icon">
+                <i class="fa-solid fa-car-side"></i>
+            </div>
+            <div class="brand-text">
+                <h1>MotorLand Motors LTD</h1>
+                <div class="subtext">Vehicle Acquisitions & Refurbishments</div>
+            </div>
+        </a>
+
+        <div class="nav-actions">
+            <!-- User Role Badge -->
+            <div id="nav-user-badge"
+                style="font-size: 11px; padding: 4px 8px; border-radius: var(--radius-sm); background: var(--bg-elevated); border: 1px solid var(--border-color); font-weight: 700; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 4px;">
+                <i class="fa-solid fa-user-shield"></i> <span id="nav-user-role">STAFF</span>
+            </div>
+
+            <!-- Theme Toggle (Light / Dark) -->
+            <button class="icon-btn" id="theme-toggle-btn" onclick="window.ShowroomApp.handleToggleTheme()"
+                title="Toggle Light / Dark Theme">
+                <i id="theme-icon" class="fa-solid fa-moon"></i>
+            </button>
+
+            <!-- Desktop Add Vehicle Button -->
+            <button class="btn btn-primary btn-sm btn-desktop-add" onclick="window.ShowroomApp.openAddCarModal()">
+                <i class="fa-solid fa-plus"></i> Add Vehicle
+            </button>
+
+            <!-- Settings -->
+            <button class="icon-btn" onclick="window.ShowroomApp.openSettingsModal()" title="Supabase Settings">
+                <i class="fa-solid fa-gear"></i>
+            </button>
+
+            <!-- Sign Out -->
+            <button class="icon-btn" onclick="window.ShowroomApp.handleSignOut()" title="Sign Out">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER (MOBILE-FIRST) -->
+    <main class="main-container">
+
+        <!-- FINANCIAL KPI TILES -->
+        <section class="kpi-row">
+            <div class="kpi-tile kpi-stock">
+                <div class="kpi-tile-header">
+                    <span class="kpi-tile-title">Active Stock</span>
+                    <i class="fa-solid fa-car kpi-tile-icon"></i>
+                </div>
+                <div class="kpi-tile-value" id="kpi-stock-count">—</div>
+                <div class="kpi-tile-sub">Vehicles in inventory</div>
+            </div>
+
+            <div class="kpi-tile kpi-invested">
+                <div class="kpi-tile-header">
+                    <span class="kpi-tile-title">Total Invested</span>
+                    <i class="fa-solid fa-sterling-sign kpi-tile-icon"></i>
+                </div>
+                <div class="kpi-tile-value" id="kpi-total-invested">—</div>
+                <div class="kpi-tile-sub">Purchase + all work</div>
+            </div>
+
+            <div class="kpi-tile kpi-expenses">
+                <div class="kpi-tile-header">
+                    <span class="kpi-tile-title">Refurb Spent</span>
+                    <i class="fa-solid fa-screwdriver-wrench kpi-tile-icon"></i>
+                </div>
+                <div class="kpi-tile-value" id="kpi-total-expenses">—</div>
+                <div class="kpi-tile-sub">Bodywork, tyres, MOT</div>
+            </div>
+
+            <div class="kpi-tile kpi-profit">
+                <div class="kpi-tile-header">
+                    <span class="kpi-tile-title">Forecast Profit</span>
+                    <i class="fa-solid fa-chart-line kpi-tile-icon"></i>
+                </div>
+                <div class="kpi-tile-value" id="kpi-projected-profit">—</div>
+                <div class="kpi-tile-sub">Target margin</div>
+            </div>
+        </section>
+
+        <!-- SEARCH INPUT -->
+        <div class="search-bar-wrap">
+            <i class="fa-solid fa-magnifying-glass search-bar-icon"></i>
+            <input type="text" class="search-input-field" id="search-input"
+                placeholder="Search plate (e.g. WP19 XDF), make, model..."
+                oninput="window.ShowroomApp.handleSearch(this.value)">
+        </div>
+
+        <!-- STATUS TABS (HORIZONTAL SCROLL ON MOBILE) -->
+        <div class="filter-tabs-scroll" id="status-filters">
+            <button class="filter-tab active" data-filter="all" onclick="window.ShowroomApp.setFilter('all')">All
+                Cars</button>
+            <button class="filter-tab" data-filter="in_preparation"
+                onclick="window.ShowroomApp.setFilter('in_preparation')">In Prep</button>
+            <button class="filter-tab" data-filter="ready_for_sale"
+                onclick="window.ShowroomApp.setFilter('ready_for_sale')">Ready</button>
+            <button class="filter-tab" data-filter="in_stock" onclick="window.ShowroomApp.setFilter('in_stock')">In
+                Stock</button>
+            <button class="filter-tab" data-filter="reserved"
+                onclick="window.ShowroomApp.setFilter('reserved')">Reserved</button>
+            <button class="filter-tab" data-filter="sold" onclick="window.ShowroomApp.setFilter('sold')">Sold</button>
+        </div>
+
+        <!-- VEHICLE CARDS LIST -->
+        <div id="cars-list" class="vehicle-list">
+            <!-- Injected via JavaScript -->
+        </div>
+
+        <!-- EMPTY STATE -->
+        <div id="empty-state" style="display: none; text-align: center; padding: 40px 16px; color: var(--text-muted);">
+            <i class="fa-solid fa-car-tunnel"
+                style="font-size: 36px; margin-bottom: 10px; opacity: 0.5; display: block;"></i>
+            <h3 style="font-size: 16px; color: var(--text-primary); margin-bottom: 4px;">No Vehicles Found</h3>
+            <p style="font-size: 13px; margin-bottom: 16px;">No vehicles match your search or filter.</p>
+            <button class="btn btn-primary btn-sm" onclick="window.ShowroomApp.openAddCarModal()">
+                <i class="fa-solid fa-plus"></i> Add First Vehicle
+            </button>
+        </div>
+
+    </main>
+
+    <!-- MOBILE STICKY BOTTOM ACTION BAR -->
+    <div class="mobile-bottom-bar">
+        <button class="btn-mobile-add" onclick="window.ShowroomApp.openAddCarModal()">
+            <i class="fa-solid fa-plus"></i> Add Purchased Vehicle
+        </button>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 1: ADD NEW PURCHASED VEHICLE (MOBILE BOTTOM SHEET)
+         ========================================================================= -->
+    <div class="modal-backdrop" id="modal-add-car">
+        <div class="modal-sheet">
+            <div class="sheet-drag-handle"></div>
+            <div class="sheet-header">
+                <div class="sheet-title-group">
+                    <h2>Record Vehicle Acquisition</h2>
+                    <p>Enter details of vehicle bought from local UK vendor</p>
+                </div>
+                <button class="icon-btn" onclick="window.ShowroomApp.closeModal('modal-add-car')">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="form-add-car" onsubmit="window.ShowroomApp.handleAddCarSubmit(event)">
+                <div class="sheet-body">
+
+                    <!-- SECTION 1: VEHICLE IDENTITY (MATCHING CLIENT EXCEL SHEET) -->
+                    <div class="form-section-title">
+                        <i class="fa-solid fa-id-card"></i> 1. Vehicle Identity & Excel Specifications
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="add-inv">INV (Buyer / Investor) <span
+                                    class="required">*</span></label>
+                            <input class="form-input" type="text" id="add-inv" placeholder="e.g. AB or AB-AD" value="AB"
+                                required style="font-weight: 700; text-transform: uppercase;">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="add-reg">UK License Plate <span
+                                    class="required">*</span></label>
+                            <input class="form-input" type="text" id="add-reg" placeholder="e.g. EN57 ZJE" required
+                                style="text-transform: uppercase; font-weight: 800; font-family: 'Overpass', sans-serif; letter-spacing: 2px; font-size: 15px;">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="add-make">Make <span class="required">*</span></label>
+                            <input class="form-input" type="text" id="add-make" placeholder="e.g. TOYOTA, BMW" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="add-model">Model Spec <span class="required">*</span></label>
+                            <input class="form-input" type="text" id="add-model" placeholder="e.g. PRIUS - GREY"
+                                required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="add-engine-size">Engine (Capacity) <span
+                                    class="required">*</span></label>
+                            <input class="form-input" type="text" id="add-engine-size" placeholder="e.g. 1.5L, 2.0L"
+                                value="2.0L" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="add-transmission">Transmission <span
+                                    class="required">*</span></label>
+                            <select class="form-select" id="add-transmission">
+                                <option value="Auto">Auto</option>
+                                <option value="Manual">Manual</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="add-fuel">Fuel Type <span class="required">*</span></label>
+                            <select class="form-select" id="add-fuel">
+                                <option value="Petrol">Petrol</option>
+                                <option value="Hybrid">Hybrid</option>
+                                <option value="Diesel">Diesel</option>
+                                <option value="Electric">Electric</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="add-owners">Previous Owners <span
+                                    class="required">*</span></label>
+                            <input class="form-input" type="number" id="add-owners" min="0" max="20" value="2" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="add-year">Year <span class="required">*</span></label>
+                            <input class="form-input" type="number" id="add-year" min="1950" max="2050" value="2012"
+                                required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="add-mileage">Mileage (Miles) <span
+                                    class="required">*</span></label>
+                            <input class="form-input" type="number" id="add-mileage" min="0" placeholder="e.g. 65000"
+                                required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="add-mot">MOT Expiry</label>
+                            <input class="form-input" type="text" id="add-mot" placeholder="e.g. Dec-26, Apr-27">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="add-service">Service History</label>
+                            <select class="form-select" id="add-service">
+                                <option value="FULL SERVICE HISTORY" selected>FULL SERVICE HISTORY</option>
+                                <option value="PART SERVICE HISTORY">PART SERVICE HISTORY</option>
+                                <option value="NONE">NONE</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="add-color">Colour</label>
+                            <input class="form-input" type="text" id="add-color" placeholder="e.g. Grey, Blue, Silver"
+                                value="Silver">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="add-status">Stock Status</label>
+                            <select class="form-select" id="add-status">
+                                <option value="in_preparation" selected>In Preparation</option>
+                                <option value="ready_for_sale">Ready for Sale</option>
+                                <option value="in_stock">In Stock</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- SECTION 2: PURCHASE FINANCIALS -->
+                    <div class="form-section-title">
+                        <i class="fa-solid fa-coin"></i> 2. Purchase Cost & Asking Target
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="add-purchase-price">Purchase Price (£) <span
+                                    class="required">*</span></label>
+                            <input class="form-input" type="number" step="0.01" min="0" id="add-purchase-price"
+                                placeholder="12500.00" required
+                                style="font-weight: 700; color: var(--color-warning); font-size: 16px;">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="add-purchase-date">Purchase Date</label>
+                            <input class="form-input" type="date" id="add-purchase-date">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="add-target-price">Target Asking / Sale Price (£)</label>
+                        <input class="form-input" type="number" step="0.01" min="0" id="add-target-price"
+                            placeholder="15995.00">
+                    </div>
+
+                    <!-- SECTION 3: SELLER INFO -->
+                    <div class="form-section-title">
+                        <i class="fa-solid fa-user"></i> 3. Local UK Seller Info
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="add-seller-name">Seller Name</label>
+                            <input class="form-input" type="text" id="add-seller-name" placeholder="e.g. John Smith">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="add-seller-phone">Contact Phone</label>
+                            <input class="form-input" type="tel" id="add-seller-phone" placeholder="e.g. 07700 900123">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="add-seller-loc">Seller Town / County</label>
+                        <input class="form-input" type="text" id="add-seller-loc" placeholder="e.g. Reading, Berkshire">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="add-notes">Acquisition Notes</label>
+                        <textarea class="form-textarea" id="add-notes" rows="2"
+                            placeholder="Service history, logbook details, etc."></textarea>
+                    </div>
+
+                </div>
+
+                <div class="sheet-footer">
+                    <button type="button" class="btn btn-outline btn-full"
+                        onclick="window.ShowroomApp.closeModal('modal-add-car')">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-full" id="btn-submit-car">
+                        <i class="fa-solid fa-check"></i> Save Vehicle
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 2: CAR DETAIL & EXPENSE MANAGER (MOBILE-FIRST SHEET)
+         ========================================================================= -->
+    <div class="modal-backdrop" id="modal-car-detail">
+        <div class="modal-sheet">
+            <div class="sheet-drag-handle"></div>
+            <div class="sheet-header">
+                <div class="sheet-title-group">
+                    <h2 id="detail-make-model">Vehicle Breakdown</h2>
+                    <p id="detail-sub-meta">Year • Mileage • Colour</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <select class="form-select" id="detail-status-select"
+                        style="min-height: 34px; padding: 4px 8px; font-size: 12px; font-weight: 600;"
+                        onchange="window.ShowroomApp.handleDetailStatusChange(this.value)">
+                        <option value="in_preparation">In Prep</option>
+                        <option value="ready_for_sale">Ready</option>
+                        <option value="in_stock">In Stock</option>
+                        <option value="reserved">Reserved</option>
+                        <option value="sold">Sold</option>
+                    </select>
+                    <button class="icon-btn" onclick="window.ShowroomApp.closeModal('modal-car-detail')">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="sheet-body">
+
+                <!-- AUTHENTIC UK LICENSE PLATE CARD -->
+                <div id="detail-plate-container" style="margin: 4px 0 8px;">
+                    <!-- Injected via JS -->
+                </div>
+
+                <!-- 4-TILE LIVE FINANCIAL BREAKDOWN (MATCHING EXCEL: BOUGHT, WORK, COST, ADVERT/MARGIN) -->
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+                    <div
+                        style="background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px 12px;">
+                        <span
+                            style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block;">BOUGHT</span>
+                        <div id="detail-fin-purchase"
+                            style="font-family: var(--font-heading); font-size: 16px; font-weight: 700; color: var(--text-primary); margin-top: 2px;">
+                            —</div>
+                    </div>
+
+                    <div
+                        style="background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px 12px;">
+                        <span
+                            style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block;">WORK
+                            (EXPENSES)</span>
+                        <div id="detail-fin-expenses"
+                            style="font-family: var(--font-heading); font-size: 16px; font-weight: 700; color: #ec4899; margin-top: 2px;">
+                            —</div>
+                    </div>
+
+                    <div
+                        style="background: var(--color-warning-bg); border: 1px solid var(--color-warning-border); border-radius: var(--radius-md); padding: 10px 12px;">
+                        <span
+                            style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--color-warning); display: block;">COST
+                            (TOTAL)</span>
+                        <div id="detail-fin-invested"
+                            style="font-family: var(--font-heading); font-size: 17px; font-weight: 800; color: var(--color-warning); margin-top: 2px;">
+                            —</div>
+                    </div>
+
+                    <div
+                        style="background: var(--color-success-bg); border: 1px solid var(--color-success-border); border-radius: var(--radius-md); padding: 10px 12px;">
+                        <span
+                            style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--color-success); display: block;">FORECAST
+                            PROFIT</span>
+                        <div id="detail-fin-margin"
+                            style="font-family: var(--font-heading); font-size: 16px; font-weight: 700; color: var(--color-success); margin-top: 2px;">
+                            —</div>
+                    </div>
+                </div>
+
+                <!-- ADVERT ASKING PRICE ADJUSTMENT -->
+                <div
+                    style="display: flex; align-items: center; justify-content: space-between; background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 8px 12px;">
+                    <span style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Advert / Target
+                        Price:</span>
+                    <input type="number" step="50" id="detail-target-price-input"
+                        style="width: 120px; height: 34px; padding: 4px 8px; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); font-family: var(--font-heading); font-weight: 700; text-align: right;"
+                        onchange="window.ShowroomApp.handleTargetPriceUpdate(this.value)">
+                </div>
+
+                <!-- VEHICLE SPECS (EXACT MATCH FOR CLIENT EXCEL SHEET) -->
+                <div
+                    style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 12px; background: var(--bg-elevated); border-radius: var(--radius-md); padding: 10px 12px; font-size: 12px;">
+                    <div><span style="color: var(--text-muted);">INV:</span> <strong id="detail-inv"
+                            style="color: var(--color-primary);">—</strong></div>
+                    <div><span style="color: var(--text-muted);">Date In:</span> <strong id="detail-date-in">—</strong>
+                    </div>
+                    <div><span style="color: var(--text-muted);">Engine:</span> <strong id="detail-engine">—</strong>
+                    </div>
+                    <div><span style="color: var(--text-muted);">Transmission:</span> <strong
+                            id="detail-trans">—</strong></div>
+                    <div><span style="color: var(--text-muted);">Fuel:</span> <strong id="detail-fuel">—</strong></div>
+                    <div><span style="color: var(--text-muted);">Owners:</span> <strong id="detail-owners">—</strong>
+                    </div>
+                    <div><span style="color: var(--text-muted);">MOT:</span> <strong id="detail-mot">—</strong></div>
+                    <div><span style="color: var(--text-muted);">History:</span> <strong id="detail-history">—</strong>
+                    </div>
+                </div>
+
+                <!-- SALE & PAYMENT BREAKDOWN (MATCHING EXCEL: Sold, Cash, West B, Card, Finance, P/X, Profit/Loss) -->
+                <div id="detail-sale-section"
+                    style="background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px;">
+                    <div
+                        style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                        <span
+                            style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+                            <i class="fa-solid fa-hand-holding-dollar"></i> Sale & Payment Breakdown (Excel)
+                        </span>
+                        <span id="detail-sale-status-badge" class="status-pill status-in_preparation">In Stock</span>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="detail-sold-price">Sold Price (£)</label>
+                            <input class="form-input" type="number" step="0.01" id="detail-sold-price"
+                                placeholder="e.g. 3500.00" onchange="window.ShowroomApp.handleSaveSaleDetails()">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="detail-date-out">Date Out (Sale Date)</label>
+                            <input class="form-input" type="date" id="detail-date-out"
+                                onchange="window.ShowroomApp.handleSaveSaleDetails()">
+                        </div>
+                    </div>
+
+                    <div
+                        style="font-size: 11px; font-weight: 600; color: var(--text-muted); margin: 6px 0 4px; text-transform: uppercase;">
+                        Payment Method Breakdown:
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;">
+                        <div>
+                            <label style="font-size: 10px; color: var(--text-muted); display: block;">Cash (£)</label>
+                            <input class="form-input" type="number" step="0.01" id="detail-pay-cash" placeholder="0"
+                                style="min-height: 32px; padding: 4px 8px; font-size: 12px;"
+                                onchange="window.ShowroomApp.handleSaveSaleDetails()">
+                        </div>
+                        <div>
+                            <label style="font-size: 10px; color: var(--text-muted); display: block;">West B (£)</label>
+                            <input class="form-input" type="number" step="0.01" id="detail-pay-bank" placeholder="0"
+                                style="min-height: 32px; padding: 4px 8px; font-size: 12px;"
+                                onchange="window.ShowroomApp.handleSaveSaleDetails()">
+                        </div>
+                        <div>
+                            <label style="font-size: 10px; color: var(--text-muted); display: block;">Card (£)</label>
+                            <input class="form-input" type="number" step="0.01" id="detail-pay-card" placeholder="0"
+                                style="min-height: 32px; padding: 4px 8px; font-size: 12px;"
+                                onchange="window.ShowroomApp.handleSaveSaleDetails()">
+                        </div>
+                        <div>
+                            <label style="font-size: 10px; color: var(--text-muted); display: block;">Finance
+                                (£)</label>
+                            <input class="form-input" type="number" step="0.01" id="detail-pay-finance" placeholder="0"
+                                style="min-height: 32px; padding: 4px 8px; font-size: 12px;"
+                                onchange="window.ShowroomApp.handleSaveSaleDetails()">
+                        </div>
+                        <div>
+                            <label style="font-size: 10px; color: var(--text-muted); display: block;">P/X (£)</label>
+                            <input class="form-input" type="number" step="0.01" id="detail-pay-px" placeholder="0"
+                                style="min-height: 32px; padding: 4px 8px; font-size: 12px;"
+                                onchange="window.ShowroomApp.handleSaveSaleDetails()">
+                        </div>
+                        <div>
+                            <label style="font-size: 10px; color: var(--text-muted); display: block;">Profit /
+                                Loss</label>
+                        </div>
+                    </div>
+
+                    <!-- SELLER & IDENTITY ACCORDION -->
+                    <div
+                        style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 12px; background: var(--bg-elevated); border-radius: var(--radius-md); padding: 10px 12px; font-size: 12px;">
+                        <div><span style="color: var(--text-muted);">VIN:</span> <strong id="detail-vin">—</strong>
+                        </div>
+                        <div><span style="color: var(--text-muted);">Seller:</span> <strong
+                                id="detail-seller">—</strong></div>
+                        <div><span style="color: var(--text-muted);">Phone:</span> <strong
+                                id="detail-seller-phone">—</strong></div>
+                        <div><span style="color: var(--text-muted);">Location:</span> <strong
+                                id="detail-seller-location">—</strong></div>
+                    </div>
+
+
+
+                </div>
+
+                <div id="detail-sale-section"
+                    style="background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px;">
+
+                    <!-- EXPENSE LEDGER LIST -->
+                    <div>
+                        <div class="form-section-title">
+                            <i class="fa-solid fa-list-check"></i> Expense History
+                        </div>
+                        <div id="detail-expenses-list"
+                            style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
+                            <!-- Injected via JS -->
+                        </div>
+                    </div>
+                </div>
+                <div id="detail-sale-section"
+                    style="background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px;">
+                    <!-- RECORD NEW EXPENSE SECTION -->
+                    <div>
+                        <div class="form-section-title">
+                            <i class="fa-solid fa-plus-circle"></i> Record Refurbishment Expense
+                        </div>
+
+                        <form id="form-add-expense" onsubmit="window.ShowroomApp.handleAddExpenseSubmit(event)">
+                            <div class="form-row" style="margin-top: 8px;">
+                                <div class="form-group">
+                                    <label class="form-label" for="exp-cat">Category <span
+                                            class="required">*</span></label>
+                                    <select class="form-select" id="exp-cat" required>
+                                        <option value="bodywork">Body Work & Paint</option>
+                                        <option value="mechanical">Mechanical & Engine</option>
+                                        <option value="tyres">Tyres & Alignment</option>
+                                        <option value="valeting">Detailing & Valeting</option>
+                                        <option value="mot_inspection">MOT & Inspection</option>
+                                        <option value="parts">Parts & Accessories</option>
+                                        <option value="transport">Transport / Collection</option>
+                                        <option value="other">Other Expense</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="exp-amount">Amount (£) <span
+                                            class="required">*</span></label>
+                                    <input class="form-input" type="number" step="0.01" min="0" id="exp-amount"
+                                        placeholder="0.00" required style="font-weight: 700; color: #ec4899;">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="exp-desc">Description <span
+                                        class="required">*</span></label>
+                                <input class="form-input" type="text" id="exp-desc"
+                                    placeholder="e.g. Front bumper respray & machine polish" required>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label" for="exp-vendor">Garage / Vendor</label>
+                                    <input class="form-input" type="text" id="exp-vendor"
+                                        placeholder="e.g. Apex Repairs">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="exp-date">Date</label>
+                                    <input class="form-input" type="date" id="exp-date">
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-full" style="margin-top: 4px;">
+                                <i class="fa-solid fa-plus"></i> Add Expense to Car
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- EXPENSE LEDGER LIST -->
+                    <div>
+                        <div class="form-section-title">
+                            <i class="fa-solid fa-list-check"></i> Expense History
+                        </div>
+                        <div id="detail-expenses-list"
+                            style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
+                            <!-- Injected via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sheet-footer">
+                    <button type="button" class="btn btn-danger btn-sm"
+                        onclick="window.ShowroomApp.handleDeleteCurrentCar()">
+                        <i class="fa-solid fa-trash"></i> Delete Car
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-full"
+                        onclick="window.ShowroomApp.closeModal('modal-car-detail')">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================================
+         MODAL 3: SUPABASE CREDENTIALS SETTINGS
+         ========================================================================= -->
+        <div class="modal-backdrop" id="modal-supabase-settings">
+            <div class="modal-sheet">
+                <div class="sheet-drag-handle"></div>
+                <div class="sheet-header">
+                    <div class="sheet-title-group">
+                        <h2>Remote Supabase Database</h2>
+                        <p>Connected to remote Supabase project</p>
+                    </div>
+                    <button class="icon-btn" onclick="window.ShowroomApp.closeModal('modal-supabase-settings')">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <form onsubmit="window.ShowroomApp.handleSaveSupabaseConfig(event)">
+                    <div class="sheet-body">
+                        <div
+                            style="background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px; font-size: 12.5px; line-height: 1.5;">
+                            <i class="fa-solid fa-cloud" style="color: var(--color-primary); margin-right: 4px;"></i>
+                            <strong>Remote Backend:</strong> Configured for your remote Supabase instance.
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="settings-url">Project URL</label>
+                            <input class="form-input" type="url" id="settings-url" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="settings-anon">Publishable / Anon Key</label>
+                            <textarea class="form-textarea" id="settings-anon" rows="3" required></textarea>
+                        </div>
+
+                        <div
+                            style="font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 10px;">
+                            <strong>Migration File:</strong>
+                            <code>supabase/migrations/20260922000001_showroom_schema.sql</code><br>
+                            Run this in your Supabase SQL editor to create all tables and functions.
+                        </div>
+                    </div>
+
+                    <div class="sheet-footer">
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <i class="fa-solid fa-check"></i> Save & Connect
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- TOAST CONTAINER -->
+        <div id="toast-container" class="toast-container"></div>
+
+        <!-- SCRIPTS -->
+        <script src="js/config.js"></script>
+        <script src="js/supabase-client.js"></script>
+        <script src="js/cars.js"></script>
+        <script src="js/expenses.js"></script>
+        <script src="js/app.js"></script>
+</body>
+
+</html>
