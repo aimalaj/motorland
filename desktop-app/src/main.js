@@ -6,6 +6,7 @@
 const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { autoUpdater } = require('electron-updater');
 
 const LocalDatabase = require('./local-db');
 const SupabaseService = require('./supabase-service');
@@ -57,6 +58,7 @@ app.whenReady().then(() => {
 
     registerIpcHandlers();
     createWindow();
+    setupAutoUpdater();
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {
@@ -64,6 +66,45 @@ app.whenReady().then(() => {
         }
     });
 });
+
+function setupAutoUpdater() {
+    if (!app.isPackaged) {
+        return;
+    }
+
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+
+    autoUpdater.on('error', (err) => {
+        console.warn('Update check skipped:', err ? err.message : err);
+    });
+
+    autoUpdater.on('update-downloaded', (info) => {
+        const versionText = info && info.version ? ` (v${info.version})` : '';
+        dialog.showMessageBox(mainWindow, {
+            type: 'info',
+            buttons: ['Restart & Update', 'Later'],
+            defaultId: 0,
+            cancelId: 1,
+            title: 'Update Ready',
+            message: `A new version${versionText} of MotorLand Showroom Billing Studio is ready.`,
+            detail: 'Click "Restart & Update" to install it now, or it will install automatically when you close the app.'
+        }).then(({ response }) => {
+            if (response === 0) {
+                autoUpdater.quitAndInstall();
+            }
+        }).catch(() => {});
+    });
+
+    // Check shortly after launch, then every 4 hours
+    setTimeout(() => {
+        autoUpdater.checkForUpdates().catch(() => {});
+    }, 5000);
+
+    setInterval(() => {
+        autoUpdater.checkForUpdates().catch(() => {});
+    }, 4 * 60 * 60 * 1000);
+}
 
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {
