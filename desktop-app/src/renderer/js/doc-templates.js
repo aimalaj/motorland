@@ -25,7 +25,8 @@ const DocTemplates = {
                 warranty6M: true,
                 carPlay: false,
                 carPlayPrice: 200,
-                includePartExchange: true
+                includePartExchange: true,
+                invoiceComment: ''
             }
         },
         {
@@ -55,7 +56,8 @@ const DocTemplates = {
             description: 'Mandatory 20-category workshop safety and mechanical handover checklist with road test verification and vehicle bodywork diagram.',
             defaultConditions: {
                 allSatisfactory: true,
-                includeDiagram: true
+                includeDiagram: true,
+                pdiComments: 'Full PDI workshop safety check completed. Fluid levels inspected & road test verified.\nTyres and braking systems meet required safety standards.'
             }
         },
         {
@@ -244,7 +246,7 @@ const DocTemplates = {
                 bodyContent = this.renderNonRunnerCertTemplate(template, comp, v, b, salePrice, dealDateFormatted, conditions);
                 break;
             case 'non-refundable-deposit':
-                bodyContent = this.renderDepositTemplate(template, comp, compAddressLine, v, b, deal, salePrice, dealDateFormatted, conditions);
+                bodyContent = this.renderDepositTemplate(template, comp, compAddressLine, v, b, px, deal, salePrice, dealDateFormatted, conditions);
                 break;
             default:
                 bodyContent = `<div class="doc-page">Unknown document template: ${templateId}</div>`;
@@ -411,6 +413,7 @@ const DocTemplates = {
                                 <span class="doc-value font-strong ${amountOutstanding > 0 ? 'font-red' : ''}">£${this.formatMoney(amountOutstanding)}</span>
                             </div>
                         </div>
+                        <div style="font-size: 9px; color: #333; margin-top: 3px;">admin fee 250 included (non refundable)</div>
                     </div>
                 </div>
             </div>
@@ -443,7 +446,13 @@ const DocTemplates = {
 
                 ${conditions.warranty6M ? `
                     <div style="margin-bottom: 4px;">
-                        <strong>6 MONTH WARRANTY (ENGINE AND GEARBOX ONLY):</strong> IT'S CUSTOMER'S RESPONSIBILITY TO BRING VEHICLE TO GARAGE IF THERE IS ANY ISSUE AND COVERED UNDER WARRANTY. WEAR AND TEAR ARE NOT COVERED BY OUR WARRANTY.
+                        <strong>6 MONTH WARRANTY:</strong> IT'S CUSTOMER'S RESPONSIBILITY TO BRING VEHICLE TO GARAGE IF THERE IS ANY ISSUE AND COVERED UNDER WARRANTY. WEAR AND TEAR ARE NOT COVERED BY OUR WARRANTY.
+                    </div>
+                ` : ''}
+
+                ${(conditions.invoiceComment && conditions.invoiceComment.trim()) ? `
+                    <div style="margin-bottom: 4px; white-space: pre-wrap;">
+                        <strong>COMMENTS:</strong> ${conditions.invoiceComment.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}
                     </div>
                 ` : ''}
 
@@ -942,10 +951,16 @@ const DocTemplates = {
                 <div class="pdi-comments-box">
                     <div style="font-weight: bold; font-size: 9px; margin-bottom: 3px;">COMMENTS / RECOMMENDATIONS</div>
                     <div class="comments-ruled-lines">
-                        <div class="ruled-line font-sm">Full PDI workshop safety check completed. Fluid levels inspected & road test verified.</div>
-                        <div class="ruled-line font-sm">Tyres and braking systems meet required safety standards.</div>
-                        <div class="ruled-line"></div>
-                        <div class="ruled-line"></div>
+                        ${(() => {
+                            const raw = (conditions.pdiComments !== undefined ? conditions.pdiComments : 'Full PDI workshop safety check completed. Fluid levels inspected & road test verified.\nTyres and braking systems meet required safety standards.');
+                            const lines = String(raw).split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 4);
+                            const escapeHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                            const rows = [];
+                            for (let i = 0; i < 4; i++) {
+                                rows.push(`<div class="ruled-line font-sm">${lines[i] ? escapeHtml(lines[i]) : '&nbsp;'}</div>`);
+                            }
+                            return rows.join('');
+                        })()}
                     </div>
                     <div style="font-size: 8px; font-style: italic; margin-top: 4px; color: #444;">
                         I confirm that I have test driven the above vehicle and there are no apparent faults, other than those listed above.
@@ -1146,15 +1161,17 @@ const DocTemplates = {
     // =========================================================================
     // TEMPLATE 8: NON-REFUNDABLE DEPOSIT AGREEMENT
     // =========================================================================
-    renderDepositTemplate(template, comp, compAddress, v, b, deal, salePrice, dateStr, conditions) {
+    renderDepositTemplate(template, comp, compAddress, v, b, px, deal, salePrice, dateStr, conditions) {
         const depositAmount = parseFloat(deal.depositPaid || deal.payDeposit || 250);
-        const remainingBalance = Math.max(0, salePrice - depositAmount);
+        const pxAllowance = px && px.price ? parseFloat(px.price) || 0 : 0;
+        const totalDeductions = depositAmount + pxAllowance;
+        const remainingBalance = Math.max(0, salePrice - totalDeductions);
         const holdingDays = conditions.holdingDays || 10;
 
         return `
         <!-- PAGE 1: DEPOSIT AGREEMENT -->
         <div class="doc-page deposit-page">
-            <div class="doc-header-center" style="margin-bottom: 12px;">
+            <div class="doc-header-center" style="margin-bottom: 10px;">
                 <h1 class="doc-title-main" style="font-size: 20px; margin: 0 0 4px 0;">DEPOSIT AGREEMENT</h1>
                 <div style="font-size: 9.8px; color: #444; font-style: italic;">
                     The signing of this document does not and is not intended to affect the customer’s statutory rights under the Consumer Rights Act 2015
@@ -1162,7 +1179,7 @@ const DocTemplates = {
             </div>
 
             <!-- SELLER DETAILS BOX -->
-            <div class="doc-box" style="margin-bottom: 12px;">
+            <div class="doc-box" style="margin-bottom: 10px;">
                 <div class="doc-grid-2">
                     <div class="doc-line-row">
                         <span class="doc-label">Name of the seller:</span>
@@ -1186,8 +1203,8 @@ const DocTemplates = {
             </div>
 
             <!-- VEHICLE DETAILS BOX -->
-            <div class="doc-section-title" style="text-align: center; font-size: 12px; margin-bottom: 6px;">VEHICLE DETAILS</div>
-            <div class="doc-box" style="margin-bottom: 14px;">
+            <div class="doc-section-title" style="text-align: center; font-size: 12px; margin-bottom: 5px;">VEHICLE DETAILS</div>
+            <div class="doc-box" style="margin-bottom: 10px;">
                 <div class="doc-grid-2">
                     <div class="doc-line-row">
                         <span class="doc-label">Make:</span>
@@ -1198,7 +1215,7 @@ const DocTemplates = {
                         <span class="doc-value font-strong font-mono">${v.reg}</span>
                     </div>
                 </div>
-                <div class="doc-grid-2" style="margin-top: 6px;">
+                <div class="doc-grid-2" style="margin-top: 5px;">
                     <div class="doc-line-row">
                         <span class="doc-label">Model:</span>
                         <span class="doc-value font-strong">${v.model}</span>
@@ -1208,11 +1225,11 @@ const DocTemplates = {
                         <span class="doc-value font-mono">${v.firstReg}</span>
                     </div>
                 </div>
-                <div class="doc-line-row" style="margin-top: 6px;">
+                <div class="doc-line-row" style="margin-top: 5px;">
                     <span class="doc-label">Colour:</span>
                     <span class="doc-value">${v.color}</span>
                 </div>
-                <div class="doc-grid-2" style="margin-top: 6px;">
+                <div class="doc-grid-2" style="margin-top: 5px;">
                     <div class="doc-line-row">
                         <span class="doc-label">Chassis No (VIN):</span>
                         <span class="doc-value font-mono font-sm">${v.vin}</span>
@@ -1224,14 +1241,33 @@ const DocTemplates = {
                 </div>
             </div>
 
+            <!-- PART EXCHANGE TABLE -->
+            <div class="doc-section-title" style="text-align: center; font-size: 11px; margin-bottom: 4px;">PART EXCHANGE DETAILS</div>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10.5px;">
+                <thead>
+                    <tr style="background: #f3f4f6;">
+                        <th style="border: 1px solid #000; padding: 4px 8px; text-align: left;">Reg No</th>
+                        <th style="border: 1px solid #000; padding: 4px 8px; text-align: left;">Make &amp; Model</th>
+                        <th style="border: 1px solid #000; padding: 4px 8px; text-align: right; width: 130px;">P/X Allowance (£)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="border: 1px solid #000; padding: 5px 8px; font-weight: bold;">${px && px.reg ? px.reg : 'N/A'}</td>
+                        <td style="border: 1px solid #000; padding: 5px 8px;">${px && (px.make || px.model) ? `${px.make || ''} ${px.model || ''}`.trim() : 'N/A'}</td>
+                        <td style="border: 1px solid #000; padding: 5px 8px; text-align: right; font-weight: bold;">£${this.formatMoney(pxAllowance)}</td>
+                    </tr>
+                </tbody>
+            </table>
+
             <!-- CUSTOMER DECLARATION -->
             <div class="doc-section-title" style="text-align: center; font-size: 12px; margin-bottom: 6px;">Customer Declaration</div>
-            <div class="deposit-declaration-box" style="font-size: 11px; line-height: 1.5; text-align: justify; margin-bottom: 14px;">
-                <p style="margin-bottom: 8px;">
-                    I understand that the payment of <strong>£${this.formatMoney(depositAmount)}</strong> as a deposit for the vehicle is taken by the seller as part payment and I am entering into a contract to purchase the vehicle (Agreed Vehicle Sale Price: £${this.formatMoney(salePrice)}).
+            <div class="deposit-declaration-box" style="font-size: 10.5px; line-height: 1.45; text-align: justify; margin-bottom: 12px;">
+                <p style="margin-bottom: 6px;">
+                    I understand that the payment of <strong>£${this.formatMoney(depositAmount)}</strong> as a deposit for the vehicle is taken by the seller as part payment and I am entering into a contract to purchase the vehicle (Agreed Vehicle Sale Price: <strong>£${this.formatMoney(salePrice)}</strong>, admin fee 250 included (non refundable)${pxAllowance > 0 ? `, Less Part Exchange Allowance: <strong>-£${this.formatMoney(pxAllowance)}</strong>` : ''}, Total Deductions: <strong>£${this.formatMoney(totalDeductions)}</strong>).
                 </p>
-                <p style="margin-bottom: 8px;">
-                    I acknowledge that <strong>this payment is not refundable</strong> in the event of myself withdrawing from the contract and deciding not to pay the remaining balance of <strong>£${this.formatMoney(remainingBalance)}</strong> within <strong>${holdingDays} days</strong> of the deposit.
+                <p style="margin-bottom: 6px;">
+                    I acknowledge that <strong>this payment is not refundable</strong> in the event of myself withdrawing from the contract and deciding not to pay the total remaining balance of <strong>£${this.formatMoney(remainingBalance)}</strong> within <strong>${holdingDays} days</strong> of the deposit.
                 </p>
                 <p style="margin-bottom: 0;">
                     I also understand that I will be personally liable for any expense incurred by the seller in preparing the vehicle ready for delivery and any other loss incurred by my withdrawing from the contract, including storage charges at their daily rate.

@@ -14,12 +14,16 @@ class StockExporter {
      * Format UK plate
      */
     static formatPlate(plate) {
-        if (!plate) return 'NOT REGISTERED';
-        const clean = plate.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (!plate) return 'AWAITING';
+        const upper = String(plate).toUpperCase().trim();
+        if (!upper || upper.startsWith('AWAIT') || upper === 'PENDING') {
+            return 'AWAITING';
+        }
+        const clean = upper.replace(/[^A-Z0-9]/g, '');
         if (clean.length === 7) {
             return `${clean.substring(0, 4)} ${clean.substring(4)}`;
         }
-        return plate.toUpperCase();
+        return upper;
     }
 
     /**
@@ -87,6 +91,8 @@ class StockExporter {
 
             return {
                 'Stock No': c.stock_no || `STK-${String(idx + 1).padStart(3, '0')}`,
+                'Date In (Acquired)': c.purchase_date || c.date_in || '',
+                'Sold Date': soldDate || 'N/A',
                 'Stock Status': (c.status || 'available').toUpperCase().replace(/_/g, ' '),
                 'Registration': this.formatPlate(c.registration_number),
                 'Make': (c.make || '').toUpperCase(),
@@ -104,7 +110,6 @@ class StockExporter {
                 'Service History': c.service_history || 'N/A',
                 'Condition Rating': c.condition_rating || 'Good',
                 'Wheels / Alloys': c.wheels_condition || 'Standard',
-                'Date In (Acquired)': c.purchase_date || c.date_in || '',
 
                 // Financials & Refurbishment
                 'Bought Price (£)': boughtPrice,
@@ -121,7 +126,6 @@ class StockExporter {
 
                 // Sale & Buyer Details
                 'Sold Price (£)': soldPrice !== null ? soldPrice : 'UNSOLD',
-                'Sold Date': soldDate || 'N/A',
                 'Buyer Full Name': matchedDeal ? matchedDeal.customerName : (isSold ? 'Sold (Customer Private)' : 'N/A'),
                 'Buyer Phone': matchedDeal ? matchedDeal.customerPhone : 'N/A',
                 'Buyer Email': matchedDeal ? (matchedDeal.customerEmail || 'N/A') : 'N/A',

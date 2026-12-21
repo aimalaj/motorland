@@ -1,7 +1,7 @@
 {
   "name": "showroom-desktop-billing",
   "productName": "MotorLand Showroom Billing Studio",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Windows Desktop App for Showroom Deal Closing, Billing & Invoicing with Local PC Storage",
   "main": "src/main.js",
   "scripts": {

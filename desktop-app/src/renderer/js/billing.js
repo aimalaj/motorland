@@ -198,18 +198,19 @@ const BillingEngine = {
             </thead>
             <tbody>
                 <tr>
-                    <td><strong>${deal.carYear || ''} ${deal.carMake || ''} ${deal.carModel || ''}</strong> (${plateFormatted})</td>
-                    <td style="text-align: right;">${this.formatCurrency(deal.vehiclePrice)}</td>
+                    <td>
+                        <strong>${deal.carYear || ''} ${deal.carMake || ''} ${deal.carModel || ''}</strong> (${plateFormatted})
+                        <div style="font-size: 9.5px; color: #4b5563; margin-top: 2px;">admin fee 250 included (non refundable)</div>
+                    </td>
+                    <td style="text-align: right; vertical-align: top;">
+                        <div>${this.formatCurrency(deal.vehiclePrice)}</div>
+                        <div style="font-size: 9px; color: #6b7280; margin-top: 2px;">admin fee 250 included (non refundable)</div>
+                    </td>
                 </tr>
                 ${deal.warrantyPrice > 0 ? `
                 <tr>
                     <td>Mechanical Breakdown Warranty / Coverage (${deal.warrantyOption || 'Extended'})</td>
                     <td style="text-align: right;">${this.formatCurrency(deal.warrantyPrice)}</td>
-                </tr>` : ''}
-                ${deal.adminFee > 0 ? `
-                <tr>
-                    <td>Dealership Preparation & Administration Fee</td>
-                    <td style="text-align: right;">${this.formatCurrency(deal.adminFee)}</td>
                 </tr>` : ''}
                 ${deal.otherAddons > 0 ? `
                 <tr>

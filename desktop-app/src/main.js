@@ -6,7 +6,45 @@
 const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const { autoUpdater } = require('electron-updater');
+
+function getActiveInvoicesDir() {
+    const paths = localDb.getStoragePaths();
+    const settings = localDb.getSettings() || {};
+    const customDir = (settings.customInvoicesDir || '').trim();
+    const targetDir = customDir || paths.invoicesDir;
+    try {
+        if (!fs.existsSync(targetDir)) {
+            fs.mkdirSync(targetDir, { recursive: true });
+        }
+        return targetDir;
+    } catch (e) {
+        if (!fs.existsSync(paths.invoicesDir)) {
+            fs.mkdirSync(paths.invoicesDir, { recursive: true });
+        }
+        return paths.invoicesDir;
+    }
+}
+
+async function loadHtmlViaTempFile(win, htmlContent) {
+    const tmpFile = path.join(os.tmpdir(), `motorland_doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.html`);
+    fs.writeFileSync(tmpFile, String(htmlContent || ''), 'utf-8');
+    try {
+        await win.loadFile(tmpFile);
+    } catch (err) {
+        try { fs.unlinkSync(tmpFile); } catch (e) {}
+        throw err;
+    }
+    return tmpFile;
+}
+
+function safeUnlink(filePath) {
+    if (!filePath) return;
+    try {
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    } catch (e) {}
+}
 
 const LocalDatabase = require('./local-db');
 const SupabaseService = require('./supabase-service');
@@ -151,7 +189,11 @@ function registerIpcHandlers() {
     });
 
     ipcMain.handle('db:get-storage-paths', async () => {
-        return localDb.getStoragePaths();
+        const paths = localDb.getStoragePaths();
+        return {
+            ...paths,
+            invoicesDir: getActiveInvoicesDir()
+        };
     });
 
     ipcMain.handle('db:export-backup', async () => {
@@ -236,9 +278,22 @@ function registerIpcHandlers() {
     });
 
     ipcMain.handle('system:open-invoices-folder', async () => {
-        const paths = localDb.getStoragePaths();
-        await shell.openPath(paths.invoicesDir);
+        await shell.openPath(getActiveInvoicesDir());
         return true;
+    });
+
+    ipcMain.handle('system:choose-invoices-folder', async () => {
+        const result = await dialog.showOpenDialog(mainWindow, {
+            title: 'Select Folder for Saved PDF Invoices',
+            defaultPath: getActiveInvoicesDir(),
+            properties: ['openDirectory', 'createDirectory']
+        });
+        if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+            return { success: false, canceled: true };
+        }
+        const selectedDir = result.filePaths[0];
+        localDb.saveSettings({ customInvoicesDir: selectedDir });
+        return { success: true, folderPath: selectedDir };
     });
 
     ipcMain.handle('system:open-path', async (_, targetPath) => {
@@ -250,12 +305,12 @@ function registerIpcHandlers() {
     });
 
     // --- INVOICE PDF EXPORT & PRINTING ---
-    ipcMain.handle('invoice:export-pdf', async (_, { htmlContent, invoiceNumber, filename }) => {
-        const paths = localDb.getStoragePaths();
-        const safeName = filename || `${invoiceNumber || 'Invoice'}_${Date.now()}.pdf`.replace(/[^a-zA-Z0-9_\-\.]/g, '_');
-        const pdfPath = path.join(paths.invoicesDir, safeName);
+    ipcMain.handle('invoice:export-pdf', async (_, payload = {}) => {
+        const { htmlContent, invoiceNumber, filename, carId = null, carReg = '', dealId = null } = payload;
+        const invoicesDir = getActiveInvoicesDir();
+        const safeName = (filename || `${invoiceNumber || 'Invoice'}_${Date.now()}.pdf`).replace(/[^a-zA-Z0-9_\-\.]/g, '_');
+        const pdfPath = path.join(invoicesDir, safeName);
 
-        // Create an offscreen print window to render and export PDF cleanly
         let printWin = new BrowserWindow({
             show: false,
             webPreferences: {
@@ -263,9 +318,10 @@ function registerIpcHandlers() {
                 contextIsolation: true
             }
         });
+        let tmpHtml = null;
 
         try {
-            await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`);
+            tmpHtml = await loadHtmlViaTempFile(printWin, htmlContent);
 
             const pdfData = await printWin.webContents.printToPDF({
                 margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 },
@@ -275,15 +331,16 @@ function registerIpcHandlers() {
             });
 
             fs.writeFileSync(pdfPath, pdfData);
-            printWin.close();
+            if (printWin && !printWin.isDestroyed()) printWin.close();
             printWin = null;
+            safeUnlink(tmpHtml);
+            tmpHtml = null;
 
-            // Automatically record in local documents registry
             try {
                 localDb.recordDocument({
-                    carId: arguments[1]?.carId || null,
-                    carReg: arguments[1]?.carReg || '',
-                    dealId: arguments[1]?.dealId || null,
+                    carId,
+                    carReg,
+                    dealId,
                     invoiceNumber: invoiceNumber || '',
                     docType: 'vehicle_sales_invoice',
                     docTitle: 'Vehicle Sales Invoice (HMRC Margin Scheme)',
@@ -297,13 +354,13 @@ function registerIpcHandlers() {
             return {
                 success: true,
                 filePath: pdfPath,
-                fileName: safeName
+                fileName: safeName,
+                folderPath: invoicesDir
             };
         } catch (err) {
             console.error('Failed to export invoice PDF:', err);
-            if (printWin) {
-                printWin.close();
-            }
+            if (printWin && !printWin.isDestroyed()) printWin.close();
+            safeUnlink(tmpHtml);
             return {
                 success: false,
                 message: err.message
@@ -311,11 +368,67 @@ function registerIpcHandlers() {
         }
     });
 
-    // --- DOCUMENT TEMPLATES & CONTRACTS EXPORT & PRINTING ---
-    ipcMain.handle('docs:save-pdf', async (_, { htmlContent, filename, subfolder = '' }) => {
+    ipcMain.handle('invoice:print-direct', async (_, payload = {}) => {
+        const { htmlContent, docTitle = 'Sales Invoice' } = payload;
+        let printWin = new BrowserWindow({
+            show: true,
+            width: 880,
+            height: 960,
+            title: docTitle,
+            webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true
+            }
+        });
+        let tmpHtml = null;
+
         try {
-            const downloadsDir = app.getPath('downloads');
-            const targetDir = subfolder ? path.join(downloadsDir, subfolder) : downloadsDir;
+            tmpHtml = await loadHtmlViaTempFile(printWin, htmlContent);
+            printWin.on('closed', () => safeUnlink(tmpHtml));
+
+            return await new Promise((resolve) => {
+                printWin.webContents.print({
+                    silent: false,
+                    printBackground: true,
+                    pageSize: 'A4'
+                }, (success, failureReason) => {
+                    if (!success && failureReason && failureReason !== 'cancelled') {
+                        resolve({ success: false, message: failureReason });
+                    } else {
+                        resolve({ success: true });
+                    }
+                    setTimeout(() => {
+                        if (printWin && !printWin.isDestroyed()) {
+                            printWin.close();
+                        }
+                    }, 1500);
+                });
+            });
+        } catch (err) {
+            console.error('Failed to print invoice:', err);
+            if (printWin && !printWin.isDestroyed()) printWin.close();
+            safeUnlink(tmpHtml);
+            return { success: false, message: err.message };
+        }
+    });
+
+    // --- DOCUMENT TEMPLATES & CONTRACTS EXPORT & PRINTING ---
+    ipcMain.handle('docs:save-pdf', async (_, payload = {}) => {
+        const {
+            htmlContent,
+            filename,
+            subfolder = '',
+            carId = null,
+            carReg = '',
+            invoiceNumber = '',
+            docType = 'custom_document',
+            docTitle = ''
+        } = payload;
+        let printWin = null;
+        let tmpHtml = null;
+        try {
+            const baseSaveDir = getActiveInvoicesDir() || app.getPath('downloads');
+            const targetDir = subfolder ? path.join(baseSaveDir, subfolder) : baseSaveDir;
             if (!fs.existsSync(targetDir)) {
                 fs.mkdirSync(targetDir, { recursive: true });
             }
@@ -323,7 +436,7 @@ function registerIpcHandlers() {
             const cleanName = (filename || `Document_${Date.now()}.pdf`).replace(/[^a-zA-Z0-9_\-\.]/g, '_');
             const finalPdfPath = path.join(targetDir, cleanName);
 
-            let printWin = new BrowserWindow({
+            printWin = new BrowserWindow({
                 show: false,
                 webPreferences: {
                     nodeIntegration: false,
@@ -331,7 +444,7 @@ function registerIpcHandlers() {
                 }
             });
 
-            await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`);
+            tmpHtml = await loadHtmlViaTempFile(printWin, htmlContent);
 
             const pdfData = await printWin.webContents.printToPDF({
                 margins: { top: 0, bottom: 0, left: 0, right: 0 },
@@ -341,17 +454,18 @@ function registerIpcHandlers() {
             });
 
             fs.writeFileSync(finalPdfPath, pdfData);
-            printWin.close();
+            if (printWin && !printWin.isDestroyed()) printWin.close();
             printWin = null;
+            safeUnlink(tmpHtml);
+            tmpHtml = null;
 
-            // Automatically record in local documents registry
             try {
                 localDb.recordDocument({
-                    carId: arguments[1]?.carId || null,
-                    carReg: arguments[1]?.carReg || '',
-                    invoiceNumber: arguments[1]?.invoiceNumber || '',
-                    docType: arguments[1]?.docType || 'custom_document',
-                    docTitle: arguments[1]?.docTitle || cleanName,
+                    carId,
+                    carReg,
+                    invoiceNumber,
+                    docType,
+                    docTitle: docTitle || cleanName,
                     filePath: finalPdfPath,
                     fileName: cleanName,
                     fileSize: pdfData.length,
@@ -366,7 +480,9 @@ function registerIpcHandlers() {
                 downloadsFolder: targetDir
             };
         } catch (err) {
-            console.error('Failed to export document PDF to Downloads:', err);
+            console.error('Failed to export document PDF:', err);
+            if (printWin && !printWin.isDestroyed()) printWin.close();
+            safeUnlink(tmpHtml);
             return {
                 success: false,
                 message: err.message
@@ -374,7 +490,8 @@ function registerIpcHandlers() {
         }
     });
 
-    ipcMain.handle('docs:print', async (_, { htmlContent, docTitle = 'Print Document', carId = null, carReg = '', docType = 'printed_document' }) => {
+    ipcMain.handle('docs:print', async (_, payload = {}) => {
+        const { htmlContent, docTitle = 'Print Document', carId = null, carReg = '', docType = 'printed_document' } = payload;
         let printWin = new BrowserWindow({
             show: true,
             width: 880,
@@ -385,59 +502,69 @@ function registerIpcHandlers() {
                 contextIsolation: true
             }
         });
+        let tmpHtml = null;
 
-        await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`);
-
-        // Automatically archive a local copy of the printed document on PC
         try {
-            const paths = localDb.getStoragePaths();
-            const printedDir = path.join(paths.baseDir, 'printed_docs');
-            if (!fs.existsSync(printedDir)) {
-                fs.mkdirSync(printedDir, { recursive: true });
-            }
-            const cleanReg = (carReg || 'VEHICLE').replace(/[^a-zA-Z0-9]/g, '');
-            const safeTitle = (docTitle || 'Document').replace(/[^a-zA-Z0-9_\-\.]/g, '_');
-            const archiveName = `${cleanReg}_${safeTitle}_${Date.now()}.pdf`;
-            const archivePath = path.join(printedDir, archiveName);
+            tmpHtml = await loadHtmlViaTempFile(printWin, htmlContent);
+            printWin.on('closed', () => safeUnlink(tmpHtml));
 
-            printWin.webContents.printToPDF({
-                margins: { top: 0, bottom: 0, left: 0, right: 0 },
-                pageSize: 'A4',
-                printBackground: true,
-                preferCSSPageSize: true
-            }).then(pdfData => {
-                fs.writeFileSync(archivePath, pdfData);
-                localDb.recordDocument({
-                    carId,
-                    carReg,
-                    docType,
-                    docTitle: `${docTitle} (Printed)`,
-                    filePath: archivePath,
-                    fileName: archiveName,
-                    fileSize: pdfData.length,
-                    source: 'print_archive'
+            return await new Promise((resolve) => {
+                printWin.webContents.print({
+                    silent: false,
+                    printBackground: true,
+                    pageSize: 'A4'
+                }, (success, failureReason) => {
+                    // Archive a copy cleanly after print dialog completes
+                    if (printWin && !printWin.isDestroyed()) {
+                        try {
+                            const paths = localDb.getStoragePaths();
+                            const printedDir = path.join(paths.baseDir, 'printed_docs');
+                            if (!fs.existsSync(printedDir)) {
+                                fs.mkdirSync(printedDir, { recursive: true });
+                            }
+                            const cleanReg = (carReg || 'VEHICLE').replace(/[^a-zA-Z0-9]/g, '');
+                            const safeTitle = (docTitle || 'Document').replace(/[^a-zA-Z0-9_\-\.]/g, '_');
+                            const archiveName = `${cleanReg}_${safeTitle}_${Date.now()}.pdf`;
+                            const archivePath = path.join(printedDir, archiveName);
+
+                            printWin.webContents.printToPDF({
+                                margins: { top: 0, bottom: 0, left: 0, right: 0 },
+                                pageSize: 'A4',
+                                printBackground: true,
+                                preferCSSPageSize: true
+                            }).then(pdfData => {
+                                fs.writeFileSync(archivePath, pdfData);
+                                localDb.recordDocument({
+                                    carId,
+                                    carReg,
+                                    docType,
+                                    docTitle: `${docTitle} (Printed)`,
+                                    filePath: archivePath,
+                                    fileName: archiveName,
+                                    fileSize: pdfData.length,
+                                    source: 'print_archive'
+                                });
+                            }).catch(() => {}).finally(() => {
+                                if (printWin && !printWin.isDestroyed()) printWin.close();
+                            });
+                        } catch (e) {
+                            if (printWin && !printWin.isDestroyed()) printWin.close();
+                        }
+                    }
+
+                    if (!success && failureReason && failureReason !== 'cancelled') {
+                        resolve({ success: false, message: failureReason });
+                    } else {
+                        resolve({ success: true });
+                    }
                 });
-            }).catch(e => {
-                console.warn('Could not archive printed copy:', e.message);
             });
-        } catch (e) {}
-
-        printWin.webContents.print({
-            silent: false,
-            printBackground: true,
-            pageSize: 'A4'
-        }, (success, failureReason) => {
-            if (!success) {
-                console.log('Document print canceled or failed:', failureReason);
-            }
-            setTimeout(() => {
-                if (printWin && !printWin.isDestroyed()) {
-                    printWin.close();
-                }
-            }, 1000);
-        });
-
-        return { success: true };
+        } catch (err) {
+            console.error('Failed to print document:', err);
+            if (printWin && !printWin.isDestroyed()) printWin.close();
+            safeUnlink(tmpHtml);
+            return { success: false, message: err.message };
+        }
     });
 
     ipcMain.handle('docs:open-downloads', async () => {

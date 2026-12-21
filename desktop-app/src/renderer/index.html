@@ -351,7 +351,7 @@
                                         <span>3. Agreed Vehicle Price & Part-Exchange</span>
                                     </div>
                                 </div>
-                                <div class="form-grid-3">
+                                <div class="form-grid-2">
                                     <div class="form-group">
                                         <label for="price-vehicle">Vehicle Sale Price *</label>
                                         <div class="form-input-currency">
@@ -359,6 +359,7 @@
                                             <input type="number" id="price-vehicle" class="form-input" step="0.01"
                                                 min="0" placeholder="0.00" oninput="App.recalculate()" required>
                                         </div>
+                                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">admin fee 250 included (non refundable)</div>
                                     </div>
                                     <div class="form-group">
                                         <label for="price-warranty">Warranty / Protection</label>
@@ -366,14 +367,6 @@
                                             <span class="currency-symbol">£</span>
                                             <input type="number" id="price-warranty" class="form-input" step="0.01"
                                                 min="0" value="0.00" oninput="App.recalculate()">
-                                        </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="price-admin">Admin / Prep Fee</label>
-                                        <div class="form-input-currency">
-                                            <span class="currency-symbol">£</span>
-                                            <input type="number" id="price-admin" class="form-input" step="0.01" min="0"
-                                                value="0.00" oninput="App.recalculate()">
                                         </div>
                                     </div>
                                 </div>
@@ -505,6 +498,9 @@
                                 <div class="settlement-row">
                                     <span>Agreed Vehicle Price</span>
                                     <span id="summary-vehicle-price" style="font-weight: 600;">£0.00</span>
+                                </div>
+                                <div style="font-size: 11px; color: var(--text-muted); text-align: right; margin: -4px 0 6px;">
+                                    admin fee 250 included (non refundable)
                                 </div>
                                 <div class="settlement-row">
                                     <span>Warranty & Add-ons</span>
@@ -758,6 +754,8 @@
                             <div style="display: flex; gap: 8px;">
                                 <input type="text" id="set-invoices-path" class="form-input" readonly
                                     style="flex: 1; font-family: var(--font-mono); font-size: 12px;">
+                                <button class="btn btn-secondary btn-sm" onclick="App.chooseInvoicesFolder()">Change
+                                    Folder</button>
                                 <button class="btn btn-secondary btn-sm" onclick="App.openInvoicesFolder()">Open
                                     Folder</button>
                             </div>
@@ -978,6 +976,30 @@
                                     <input type="number" id="doc-quick-deposit" class="doc-quick-input" step="0.01"
                                         min="0" placeholder="0.00" oninput="App.onDocQuickDataChange()">
                                 </div>
+                            </div>
+                            <div class="doc-quick-grid-2">
+                                <div>
+                                    <label
+                                        style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 2px;">P/X
+                                        Reg Plate</label>
+                                    <input type="text" id="doc-quick-px-reg" class="doc-quick-input"
+                                        placeholder="e.g. AB12 CDE" style="text-transform: uppercase;"
+                                        oninput="App.onDocQuickDataChange()">
+                                </div>
+                                <div>
+                                    <label
+                                        style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 2px;">P/X
+                                        Allowance (£)</label>
+                                    <input type="number" id="doc-quick-px-value" class="doc-quick-input" step="0.01"
+                                        min="0" placeholder="0.00" oninput="App.onDocQuickDataChange()">
+                                </div>
+                            </div>
+                            <div>
+                                <label
+                                    style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 2px;">P/X
+                                    Make &amp; Model</label>
+                                <input type="text" id="doc-quick-px-model" class="doc-quick-input"
+                                    placeholder="e.g. Ford Fiesta 2016" oninput="App.onDocQuickDataChange()">
                             </div>
                         </div>
                     </div>

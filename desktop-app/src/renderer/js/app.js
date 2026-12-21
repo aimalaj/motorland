@@ -122,6 +122,7 @@ if (!window.desktopApi) {
         system: {
             openStorageFolder: async () => alert('Folder access is available in the desktop application.'),
             openInvoicesFolder: async () => alert('Folder access is available in the desktop application.'),
+            chooseInvoicesFolder: async () => { alert('Folder selection is available in the desktop application.'); return { success: false, canceled: true }; },
             openPath: async () => alert('File access is available in the desktop application.')
         },
         invoice: {
@@ -643,7 +644,7 @@ class ShowroomDesktopApp {
     recalculate() {
         const vehiclePrice = document.getElementById('price-vehicle')?.value || 0;
         const warrantyPrice = document.getElementById('price-warranty')?.value || 0;
-        const adminFee = document.getElementById('price-admin')?.value || 0;
+        const adminFee = 0; // Fixed £250 admin fee is already included in Vehicle Sale Price
         const pxAllowance = document.getElementById('px-allowance')?.value || 0;
         const depositPaid = document.getElementById('pay-deposit')?.value || 0;
 
@@ -788,12 +789,17 @@ class ShowroomDesktopApp {
             // 2. GENERATE & SAVE PDF TO LOCAL PC DISK
             this.currentInvoiceHtml = BillingEngine.generateInvoiceHtml(savedDeal, this.settings);
             const pdfFilename = `${savedDeal.invoiceNumber}_${savedDeal.carReg || 'SALE'}.pdf`.replace(/[^a-zA-Z0-9_\-\.]/g, '_');
-            
-            await window.desktopApi.invoice.exportPdf({
+            const pdfRes = await window.desktopApi.invoice.exportPdf({
                 htmlContent: this.currentInvoiceHtml,
                 invoiceNumber: savedDeal.invoiceNumber,
-                filename: pdfFilename
+                filename: pdfFilename,
+                carId: savedDeal.carId,
+                carReg: savedDeal.carReg,
+                dealId: savedDeal.id
             });
+            if (pdfRes && pdfRes.success === false) {
+                throw new Error(pdfRes.message || 'Could not save invoice PDF');
+            }
 
             // 3. UPDATE ONLINE STOCK STATUS ONLY
             if (dealData.carId) {
@@ -836,11 +842,17 @@ class ShowroomDesktopApp {
             this.currentInvoiceHtml = BillingEngine.generateInvoiceHtml(savedDeal, this.settings);
 
             const pdfFilename = `${savedDeal.invoiceNumber}_${savedDeal.carReg || 'OFFLINE'}.pdf`.replace(/[^a-zA-Z0-9_\-\.]/g, '_');
-            await window.desktopApi.invoice.exportPdf({
+            const pdfRes = await window.desktopApi.invoice.exportPdf({
                 htmlContent: this.currentInvoiceHtml,
                 invoiceNumber: savedDeal.invoiceNumber,
-                filename: pdfFilename
+                filename: pdfFilename,
+                carId: savedDeal.carId,
+                carReg: savedDeal.carReg,
+                dealId: savedDeal.id
             });
+            if (pdfRes && pdfRes.success === false) {
+                throw new Error(pdfRes.message || 'Could not save invoice PDF');
+            }
 
             this.showToast('Deal and invoice saved on this PC', 'success');
             await this.loadInvoicesLedger();
@@ -975,28 +987,43 @@ class ShowroomDesktopApp {
 
     async printCurrentInvoice() {
         if (!this.currentInvoiceHtml) return;
-        await window.desktopApi.invoice.printDirect({ htmlContent: this.currentInvoiceHtml });
+        const res = await window.desktopApi.invoice.printDirect({
+            htmlContent: this.currentInvoiceHtml,
+            docTitle: this.lastFinalizedDeal ? `Invoice ${this.lastFinalizedDeal.invoiceNumber}` : 'Sales Invoice'
+        });
+        if (res && res.success === false) {
+            this.showToast('Print failed: ' + res.message, 'error');
+        }
     }
 
     async exportCurrentInvoicePdf() {
         if (!this.lastFinalizedDeal || !this.currentInvoiceHtml) return;
         const res = await window.desktopApi.invoice.exportPdf({
             htmlContent: this.currentInvoiceHtml,
-            invoiceNumber: this.lastFinalizedDeal.invoiceNumber
+            invoiceNumber: this.lastFinalizedDeal.invoiceNumber,
+            carId: this.lastFinalizedDeal.carId,
+            carReg: this.lastFinalizedDeal.carReg,
+            dealId: this.lastFinalizedDeal.id
         });
 
-        if (res.success) {
+        if (res && res.success) {
             this.showToast(`Invoice PDF saved: ${res.fileName}`, 'success');
         } else {
-            this.showToast('PDF Export failed: ' + res.message, 'error');
+            this.showToast('PDF Export failed: ' + (res?.message || 'Unknown error'), 'error');
         }
     }
 
-    printInvoiceByNumber(invoiceNumber) {
+    async printInvoiceByNumber(invoiceNumber) {
         const deal = this.deals.find(d => d.invoiceNumber === invoiceNumber);
         if (!deal) return;
         const html = BillingEngine.generateInvoiceHtml(deal, this.settings);
-        window.desktopApi.invoice.printDirect({ htmlContent: html });
+        const res = await window.desktopApi.invoice.printDirect({
+            htmlContent: html,
+            docTitle: `Invoice ${invoiceNumber}`
+        });
+        if (res && res.success === false) {
+            this.showToast('Print failed: ' + res.message, 'error');
+        }
     }
 
     async deleteDealPrompt(dealId) {
@@ -1023,7 +1050,7 @@ class ShowroomDesktopApp {
 
     printFromSuccessModal() {
         if (this.currentInvoiceHtml) {
-            window.desktopApi.invoice.printDirect({ htmlContent: this.currentInvoiceHtml });
+            this.printCurrentInvoice();
         }
     }
 
@@ -1102,6 +1129,22 @@ class ShowroomDesktopApp {
 
     openInvoicesFolder() {
         window.desktopApi.system.openInvoicesFolder();
+    }
+
+    async chooseInvoicesFolder() {
+        try {
+            const res = await window.desktopApi.system.chooseInvoicesFolder();
+            if (res && res.success && res.folderPath) {
+                if (!this.storagePaths) this.storagePaths = {};
+                this.storagePaths.invoicesDir = res.folderPath;
+                this.settings.customInvoicesDir = res.folderPath;
+                const input = document.getElementById('set-invoices-path');
+                if (input) input.value = res.folderPath;
+                this.showToast('PDF invoice save folder updated', 'success');
+            }
+        } catch (err) {
+            this.showToast('Could not change folder: ' + err.message, 'error');
+        }
     }
 
     async exportFullBackup() {
@@ -1442,6 +1485,11 @@ class ShowroomDesktopApp {
                         <span class="doc-checkbox-desc">Renders part-exchange trade-in details or N/A on Page 1</span>
                     </div>
                 </label>
+
+                <div class="form-group" style="margin-top: 8px; margin-bottom: 0;">
+                    <label style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 3px;">Invoice Comments (shown with Admin Fee &amp; Warranty)</label>
+                    <textarea class="doc-quick-input" rows="3" placeholder="Add any invoice notes or comments..." oninput="App.onConditionTextChange('invoiceComment', this.value)">${(cond.invoiceComment || '').replace(/</g, '&lt;')}</textarea>
+                </div>
             `;
         } else if (tmplId === 'trade-invoice') {
             html = `
@@ -1486,6 +1534,11 @@ class ShowroomDesktopApp {
                         <span class="doc-checkbox-desc">Top-down vector car diagram for bodywork / glass marks</span>
                     </div>
                 </label>
+
+                <div class="form-group" style="margin-top: 8px; margin-bottom: 0;">
+                    <label style="font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 3px;">Comments / Recommendations (up to 4 lines)</label>
+                    <textarea class="doc-quick-input" rows="4" placeholder="Enter PDI comments or recommendations..." oninput="App.onConditionTextChange('pdiComments', this.value)">${(cond.pdiComments !== undefined ? cond.pdiComments : 'Full PDI workshop safety check completed. Fluid levels inspected & road test verified.\nTyres and braking systems meet required safety standards.').replace(/</g, '&lt;')}</textarea>
+                </div>
             `;
         } else if (tmplId === 'customer-certificate') {
             html = `
@@ -1510,6 +1563,13 @@ class ShowroomDesktopApp {
                         <div style="display: flex; gap: 6px;">
                             <label style="font-size: 11px;"><input type="radio" name="certControls" ${cond.controlsExplained !== 'NO' ? 'checked' : ''} onchange="App.onConditionToggle('controlsExplained', 'YES')"> YES</label>
                             <label style="font-size: 11px;"><input type="radio" name="certControls" ${cond.controlsExplained === 'NO' ? 'checked' : ''} onchange="App.onConditionToggle('controlsExplained', 'NO')"> NO</label>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-surface); padding: 6px 8px; border-radius: 4px; border: 1px solid var(--border-color);">
+                        <span style="font-size: 11.5px;">If No, Shown on Similar Vehicle:</span>
+                        <div style="display: flex; gap: 6px;">
+                            <label style="font-size: 11px;"><input type="radio" name="certShownSimilar" ${cond.shownSimilar === 'YES' ? 'checked' : ''} onchange="App.onConditionToggle('shownSimilar', 'YES')"> YES</label>
+                            <label style="font-size: 11px;"><input type="radio" name="certShownSimilar" ${cond.shownSimilar !== 'YES' ? 'checked' : ''} onchange="App.onConditionToggle('shownSimilar', 'NO')"> NO</label>
                         </div>
                     </div>
                 </div>
@@ -1584,6 +1644,12 @@ class ShowroomDesktopApp {
         this.refreshDocPreview();
     }
 
+    onConditionTextChange(key, value) {
+        // Update preview without re-rendering sidebar so textarea keeps cursor focus
+        this.docConditions[key] = value;
+        this.refreshDocPreview();
+    }
+
     applyDocPreset(presetKey) {
         if (presetKey === 'import-distance') {
             this.docConditions.isDistance = true;
@@ -1624,7 +1690,10 @@ class ShowroomDesktopApp {
             postcode: document.getElementById('doc-quick-postcode')?.value || '',
             address: document.getElementById('doc-quick-address')?.value || '',
             price: document.getElementById('doc-quick-price')?.value || '',
-            deposit: document.getElementById('doc-quick-deposit')?.value || '250'
+            deposit: document.getElementById('doc-quick-deposit')?.value || '250',
+            pxReg: (document.getElementById('doc-quick-px-reg')?.value || '').trim().toUpperCase(),
+            pxModel: (document.getElementById('doc-quick-px-model')?.value || '').trim(),
+            partExchangeValue: parseFloat(document.getElementById('doc-quick-px-value')?.value || 0) || 0
         };
 
         this.refreshDocPreview();
@@ -1687,16 +1756,20 @@ class ShowroomDesktopApp {
         try {
             const res = await window.desktopApi.docs.savePdf({
                 htmlContent: this.currentDocHtml,
-                filename: filename
+                filename: filename,
+                carId: this.docCar?.id || null,
+                carReg: this.docCar?.registration_number || '',
+                docType: this.currentDocTemplateId,
+                docTitle: template.title
             });
 
             if (res && res.success) {
-                this.showToast(`Saved directly to Downloads: ${res.fileName}`, 'success');
+                this.showToast(`Saved PDF: ${res.fileName}`, 'success');
             } else {
                 throw new Error(res?.message || 'Export failed');
             }
         } catch (err) {
-            console.error('Failed to save document to Downloads:', err);
+            console.error('Failed to save document PDF:', err);
             this.showToast('Failed to save PDF: ' + err.message, 'error');
         }
     }
@@ -1710,10 +1783,16 @@ class ShowroomDesktopApp {
         const template = DocTemplates.getTemplateById(this.currentDocTemplateId);
 
         try {
-            await window.desktopApi.docs.print({
+            const res = await window.desktopApi.docs.print({
                 htmlContent: this.currentDocHtml,
-                docTitle: `${template.title} - ${this.docCar?.registration_number || 'Print'}`
+                docTitle: `${template.title} - ${this.docCar?.registration_number || 'Print'}`,
+                carId: this.docCar?.id || null,
+                carReg: this.docCar?.registration_number || '',
+                docType: this.currentDocTemplateId
             });
+            if (res && res.success === false) {
+                throw new Error(res.message || 'Print failed');
+            }
             this.showToast(`Print window opened for A4 paper`, 'info');
         } catch (err) {
             console.error('Failed to print document:', err);

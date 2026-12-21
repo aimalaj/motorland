@@ -161,9 +161,24 @@ class ShowroomApp {
     }
 
     // ADD VEHICLE
+    toggleAwaitingRegistration(isAwaiting) {
+        const regInput = document.getElementById('add-reg');
+        if (!regInput) return;
+        regInput.disabled = !!isAwaiting;
+        if (isAwaiting) {
+            regInput.value = '';
+            regInput.placeholder = 'AWAITING';
+        } else {
+            regInput.placeholder = 'e.g. EN57 ZJE';
+        }
+    }
+
     openAddCarModal() {
         const form = document.getElementById('form-add-car');
         if (form) form.reset();
+        const awaitingBox = document.getElementById('add-reg-awaiting');
+        if (awaitingBox) awaitingBox.checked = false;
+        this.toggleAwaitingRegistration(false);
         const dateInput = document.getElementById('add-purchase-date');
         if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
         this.openModal('modal-add-car');
@@ -178,9 +193,16 @@ class ShowroomApp {
         }
 
         try {
+            const isAwaiting = !!document.getElementById('add-reg-awaiting')?.checked;
+            const rawReg = (document.getElementById('add-reg').value || '').trim().toUpperCase();
+            // Keep DB UNIQUE constraint happy (VARCHAR(12)) while displaying as "AWAITING"
+            const registrationNumber = (isAwaiting || !rawReg)
+                ? `AWAIT-${Date.now().toString(36).slice(-6).toUpperCase()}`
+                : rawReg;
+
             const formData = {
                 buyer_investor_code: document.getElementById('add-inv').value,
-                registration_number: document.getElementById('add-reg').value,
+                registration_number: registrationNumber,
                 make: document.getElementById('add-make').value,
                 model: document.getElementById('add-model').value,
                 engine_size: document.getElementById('add-engine-size').value,
@@ -204,7 +226,8 @@ class ShowroomApp {
 
             await window.ShowroomCars.addCar(formData);
             this.closeModal('modal-add-car');
-            this.showToast(`Vehicle ${formData.registration_number.toUpperCase()} saved!`, 'success');
+            const displayPlate = window.ShowroomCars.formatUkPlate(formData.registration_number);
+            this.showToast(`Vehicle ${displayPlate} saved!`, 'success');
             await this.refreshDashboard();
         } catch (err) {
             console.error('Failed to add car:', err);

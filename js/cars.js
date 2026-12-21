@@ -166,12 +166,16 @@ class VehicleController {
     }
 
     formatUkPlate(plate) {
-        if (!plate) return '';
-        const clean = plate.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (!plate) return 'AWAITING';
+        const upper = String(plate).toUpperCase().trim();
+        if (!upper || upper.startsWith('AWAIT') || upper === 'PENDING') {
+            return 'AWAITING';
+        }
+        const clean = upper.replace(/[^A-Z0-9]/g, '');
         if (clean.length === 7) {
             return `${clean.substring(0, 4)} ${clean.substring(4)}`;
         }
-        return plate.toUpperCase();
+        return upper;
     }
 
     formatCurrency(amount) {

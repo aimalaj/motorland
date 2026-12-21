@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('desktopApi', {
     system: {
         openStorageFolder: () => ipcRenderer.invoke('system:open-storage-folder'),
         openInvoicesFolder: () => ipcRenderer.invoke('system:open-invoices-folder'),
+        chooseInvoicesFolder: () => ipcRenderer.invoke('system:choose-invoices-folder'),
         openPath: (targetPath) => ipcRenderer.invoke('system:open-path', targetPath)
     },
 
